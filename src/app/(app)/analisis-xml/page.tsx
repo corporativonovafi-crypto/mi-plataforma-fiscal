@@ -124,11 +124,8 @@ export default function AnalisisXmlPage() {
     if (e.target) e.target.value = "";
   };
 
-  const handleExtractInfo = async (type: "Ingreso" | "Gasto") => {
-    const fileType = type === 'Ingreso' ? 'income' : 'expense';
-    const filesToProcess = selectedFiles[fileType];
-
-    if (filesToProcess.length === 0) {
+  const handleExtractInfo = async () => {
+    if (selectedFiles.income.length === 0 && selectedFiles.expense.length === 0) {
       toast({ title: "No hay archivos seleccionados", variant: "destructive" });
       return;
     }
@@ -139,7 +136,7 @@ export default function AnalisisXmlPage() {
 
     const newInvoices: Invoice[] = [];
 
-    for (const file of filesToProcess) {
+    for (const file of selectedFiles.income) {
       const xmlText = await file.text();
       const parsedData = parseCfdi(xmlText);
 
@@ -156,7 +153,29 @@ export default function AnalisisXmlPage() {
       newInvoices.push({
         ...parsedData,
         id: new Date().toISOString() + Math.random(),
-        type,
+        type: "Ingreso",
+      });
+      successfulCount++;
+    }
+
+    for (const file of selectedFiles.expense) {
+      const xmlText = await file.text();
+      const parsedData = parseCfdi(xmlText);
+
+      if ('error' in parsedData) {
+        errorCount++;
+        toast({
+            title: `Error en ${file.name}`,
+            description: parsedData.error,
+            variant: "destructive"
+        });
+        continue;
+      }
+
+      newInvoices.push({
+        ...parsedData,
+        id: new Date().toISOString() + Math.random(),
+        type: "Gasto",
       });
       successfulCount++;
     }
@@ -183,7 +202,7 @@ export default function AnalisisXmlPage() {
                 };
 
                 newInvoices.forEach((newInvoice) => {
-                if (type === "Ingreso") {
+                if (newInvoice.type === "Ingreso") {
                     monthUpdate.totalIncome += newInvoice.subtotal;
                     monthUpdate.ivaTrasladado += newInvoice.iva;
                     monthUpdate.isrRetenido += newInvoice.isrRetained;
@@ -202,7 +221,7 @@ export default function AnalisisXmlPage() {
     }
     
     setIsLoading(false);
-    setSelectedFiles(prev => ({...prev, [fileType]: []}));
+    setSelectedFiles({ income: [], expense: [] });
     
     toast({
         title: "Procesamiento completado",
@@ -247,10 +266,6 @@ export default function AnalisisXmlPage() {
                 </div>
             </div>
           )}
-          <Button onClick={() => handleExtractInfo(type)} disabled={files.length === 0 || isLoading} className="w-full">
-            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
-            Extraer Información
-          </Button>
         </CardContent>
       </Card>
     );
@@ -282,6 +297,17 @@ export default function AnalisisXmlPage() {
         <div className="grid gap-8 md:grid-cols-2">
           {renderFileUploadCard("Ingreso")}
           {renderFileUploadCard("Gasto")}
+        </div>
+
+        <div className="flex justify-center">
+          <Button
+            onClick={handleExtractInfo}
+            disabled={(selectedFiles.income.length === 0 && selectedFiles.expense.length === 0) || isLoading}
+            className="w-full max-w-sm"
+          >
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+            Extraer Información
+          </Button>
         </div>
 
         <Card>
