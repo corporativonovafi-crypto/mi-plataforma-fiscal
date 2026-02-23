@@ -110,27 +110,30 @@ export default function AnalisisXmlPage() {
   const { toast } = useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadType, setUploadType] = useState<"income" | "expense" | null>(null);
+  const uploadTypeRef = useRef<"income" | "expense" | null>(null);
   
   const [selectedFiles, setSelectedFiles] = useState<{ income: File[], expense: File[] }>({ income: [], expense: [] });
   const [isLoading, setIsLoading] = useState(false);
 
   const handleUploadClick = (type: "income" | "expense") => {
-    setUploadType(type);
+    uploadTypeRef.current = type;
     fileInputRef.current?.click();
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
+    const uploadType = uploadTypeRef.current;
     if (!files || !uploadType) return;
+
+    const newFiles = Array.from(files);
 
     setSelectedFiles(prev => ({
        ...prev,
-       [uploadType]: [...prev[uploadType], ...Array.from(files)]
+       [uploadType]: [...prev[uploadType], ...newFiles]
     }));
 
     if (e.target) e.target.value = "";
-    setUploadType(null);
+    uploadTypeRef.current = null;
   };
 
   const handleRemoveFile = (fileToRemove: File, fileType: "income" | "expense") => {
@@ -152,49 +155,33 @@ export default function AnalisisXmlPage() {
 
     const newInvoices: Invoice[] = [];
 
-    for (const file of selectedFiles.income) {
-      const xmlText = await file.text();
-      const parsedData = parseCfdi(xmlText);
+    const processFiles = async (files: File[], type: "Ingreso" | "Gasto") => {
+        for (const file of files) {
+            const xmlText = await file.text();
+            const parsedData = parseCfdi(xmlText);
 
-      if ('error' in parsedData) {
-        errorCount++;
-        toast({
-            title: `Error en ${file.name}`,
-            description: parsedData.error,
-            variant: "destructive"
-        });
-        continue;
-      }
+            if ('error' in parsedData) {
+                errorCount++;
+                toast({
+                    title: `Error en ${file.name}`,
+                    description: parsedData.error,
+                    variant: "destructive"
+                });
+                continue;
+            }
 
-      newInvoices.push({
-        ...parsedData,
-        id: new Date().toISOString() + Math.random(),
-        type: "Ingreso",
-      });
-      successfulCount++;
+            newInvoices.push({
+                ...parsedData,
+                id: new Date().toISOString() + Math.random(),
+                type: type,
+            });
+            successfulCount++;
+        }
     }
 
-    for (const file of selectedFiles.expense) {
-      const xmlText = await file.text();
-      const parsedData = parseCfdi(xmlText);
+    await processFiles(selectedFiles.income, "Ingreso");
+    await processFiles(selectedFiles.expense, "Gasto");
 
-      if ('error' in parsedData) {
-        errorCount++;
-        toast({
-            title: `Error en ${file.name}`,
-            description: parsedData.error,
-            variant: "destructive"
-        });
-        continue;
-      }
-
-      newInvoices.push({
-        ...parsedData,
-        id: new Date().toISOString() + Math.random(),
-        type: "Gasto",
-      });
-      successfulCount++;
-    }
 
     if (newInvoices.length > 0) {
         const today = new Date();
