@@ -17,35 +17,64 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableFooter,
+} from "@/components/ui/table";
 import { Download } from "lucide-react";
-import { getFiscalDataForPeriod, fiscalDataPeriods } from "@/lib/fiscal-data";
+import { getFiscalDataForYear, fiscalDataYears } from "@/lib/fiscal-data";
 
 export default function PapelesTrabajoPage() {
-  const [selectedPeriod, setSelectedPeriod] = useState(
-    fiscalDataPeriods[0].value
+  const [selectedYear, setSelectedYear] = useState(
+    fiscalDataYears[0]?.value || new Date().getFullYear().toString()
   );
-  const data = getFiscalDataForPeriod(selectedPeriod);
+  const annualData = getFiscalDataForYear(selectedYear);
 
-  if (!data) {
-    return <div>No hay datos para el período seleccionado.</div>;
-  }
+  const totals = annualData.reduce(
+    (acc, month) => {
+      acc.totalIncome += month.totalIncome;
+      acc.totalDeductions += month.totalDeductions;
+      acc.ivaTrasladado += month.ivaTrasladado;
+      acc.ivaAcreditable += month.ivaAcreditable;
+      acc.isrRetenido += month.isrRetenido;
+      acc.ivaRetenido += month.ivaRetenido;
+      acc.isrAPagar += month.isrAPagar;
+      acc.ivaAPagar += month.ivaAPagar;
+      return acc;
+    },
+    {
+      totalIncome: 0,
+      totalDeductions: 0,
+      ivaTrasladado: 0,
+      ivaAcreditable: 0,
+      isrRetenido: 0,
+      ivaRetenido: 0,
+      isrAPagar: 0,
+      ivaAPagar: 0,
+    }
+  );
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between">
         <PageHeader
-          title="Papeles de Trabajo Mensuales"
-          description="Resumen automático de tu actividad fiscal del mes seleccionado."
+          title="Papeles de Trabajo Anuales"
+          description="Resumen anual de tu actividad fiscal, desglosado por mes."
         />
         <div className="flex items-center gap-4 mb-6 md:mb-0">
-          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+          <Select value={selectedYear} onValueChange={setSelectedYear}>
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Seleccionar mes" />
+              <SelectValue placeholder="Seleccionar año" />
             </SelectTrigger>
             <SelectContent>
-              {fiscalDataPeriods.map((period) => (
-                <SelectItem key={period.value} value={period.value}>
-                  {period.label}
+              {fiscalDataYears.map((year) => (
+                <SelectItem key={year.value} value={year.value}>
+                  {year.label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -57,74 +86,61 @@ export default function PapelesTrabajoPage() {
         </div>
       </div>
 
-      <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Resumen Mensual ({data.periodLabel})</CardTitle>
-            <CardDescription>Régimen: {data.regime}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Total Ingresos
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.totalIncome.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Total Deducciones
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.totalDeductions.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  IVA Trasladado
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.ivaTrasladado.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  IVA Acreditable
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.ivaAcreditable.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  ISR Retenido
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.isrRetenido.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <p className="text-sm font-medium text-muted-foreground">
-                  IVA Retenido
-                </p>
-                <p className="text-2xl font-bold">
-                  ${data.ivaRetenido.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-primary text-primary-foreground p-4">
-                <p className="text-sm font-medium">ISR Estimado a Pagar</p>
-                <p className="text-2xl font-bold">${data.isrAPagar.toFixed(2)}</p>
-              </div>
-              <div className="rounded-lg border bg-primary text-primary-foreground p-4">
-                <p className="text-sm font-medium">IVA Estimado a Pagar</p>
-                <p className="text-2xl font-bold">${data.ivaAPagar.toFixed(2)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Resumen Anual ({selectedYear})</CardTitle>
+          <CardDescription>
+            Cifras mensuales de tu actividad fiscal. El régimen para este periodo es {annualData[0]?.regime || 'No definido'}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mes</TableHead>
+                  <TableHead className="text-right">Ingresos</TableHead>
+                  <TableHead className="text-right">Deducciones</TableHead>
+                  <TableHead className="text-right">IVA Trasladado</TableHead>
+                  <TableHead className="text-right">IVA Acreditable</TableHead>
+                  <TableHead className="text-right">ISR Retenido</TableHead>
+                  <TableHead className="text-right">IVA Retenido</TableHead>
+                  <TableHead className="text-right">ISR a Pagar</TableHead>
+                  <TableHead className="text-right">IVA a Pagar</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {annualData.map((data, index) => (
+                  <TableRow key={index}>
+                    <TableCell className="font-medium">{data.periodLabel.replace(` ${selectedYear}`, '')}</TableCell>
+                    <TableCell className="text-right">${(data.totalIncome || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.totalDeductions || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.ivaTrasladado || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.ivaAcreditable || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.isrRetenido || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.ivaRetenido || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.isrAPagar || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">${(data.ivaAPagar || 0).toFixed(2)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                  <TableHead>Total Anual</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.totalIncome || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.totalDeductions || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.ivaTrasladado || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.ivaAcreditable || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.isrRetenido || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.ivaRetenido || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.isrAPagar || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">${(totals.ivaAPagar || 0).toFixed(2)}</TableHead>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

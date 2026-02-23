@@ -126,7 +126,7 @@ const fiscalData: MonthlyData[] = [
             date: "2023-04-10",
             subtotal: 12480.0,
             iva: 1996.8,
-            isrRetained: 1248.0,
+            isrRetenido: 1248.0,
             ivaRetenido: 1331.2,
             total: 11900.8,
             type: "Ingreso",
@@ -182,11 +182,13 @@ export const allSaldoFavor: SaldoFavor[] = [
     }
 ];
 
-export const getFiscalDataForPeriod = (period: string) => {
-    return fiscalData.find(d => d.period === period);
-}
+export const getFiscalDataForYear = (year: string) => {
+    return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(b.period).getTime() - new Date(a.period).getTime());
+};
 
-export const fiscalDataPeriods = fiscalData.map(d => ({ value: d.period, label: d.periodLabel }));
+const years = [...new Set(fiscalData.map(d => d.period.substring(0, 4)))];
+export const fiscalDataYears = years.map(y => ({ value: y, label: y })).sort((a,b) => b.value.localeCompare(a.value));
+
 
 export const lastMovements = [...fiscalData[0].invoices].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0,3);
 
