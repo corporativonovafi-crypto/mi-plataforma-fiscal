@@ -29,6 +29,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { type Invoice } from "@/lib/fiscal-data";
 import { Badge } from "@/components/ui/badge";
+import * as XLSX from 'xlsx';
 
 // This parser is simplified and may not handle all CFDI versions or edge cases.
 const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: string } => {
@@ -236,6 +237,45 @@ export default function AnalisisXmlPage() {
     });
   };
 
+  const handleDownloadExcel = () => {
+    if (allInvoices.length === 0) {
+      toast({
+        title: "No hay datos para exportar",
+        description: "Primero procesa algunos archivos XML.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const incomeData = allInvoices.filter(inv => inv.type === 'Ingreso').map(inv => ({
+        'Fecha': inv.date,
+        'RFC Emisor': inv.emitterRfc,
+        'Concepto': inv.concept,
+        'Subtotal': inv.subtotal,
+        'IVA Trasladado': inv.iva,
+        'ISR Retenido': inv.isrRetained,
+        'IVA Retenido': inv.ivaRetained,
+        'Total': inv.total,
+    }));
+    const expenseData = allInvoices.filter(inv => inv.type === 'Gasto').map(inv => ({
+        'Fecha': inv.date,
+        'RFC Emisor': inv.emitterRfc,
+        'Concepto': inv.concept,
+        'Subtotal': inv.subtotal,
+        'IVA Acreditable': inv.iva,
+        'Total': inv.total,
+    }));
+
+    const incomeSheet = XLSX.utils.json_to_sheet(incomeData);
+    const expenseSheet = XLSX.utils.json_to_sheet(expenseData);
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, incomeSheet, "Ingresos");
+    XLSX.utils.book_append_sheet(workbook, expenseSheet, "Egresos");
+
+    XLSX.writeFile(workbook, "Analisis_Fiscal.xlsx");
+  };
+
   const incomeInvoices = allInvoices.filter(
     (invoice) => invoice.type === "Ingreso"
   );
@@ -331,7 +371,7 @@ export default function AnalisisXmlPage() {
                 Resultado del análisis de tus ingresos y egresos.
               </CardDescription>
             </div>
-            <Button variant="outline" className="shrink-0">
+            <Button variant="outline" className="shrink-0" onClick={handleDownloadExcel}>
               <Download className="mr-2 h-4 w-4" />
               Descargar Excel
             </Button>
