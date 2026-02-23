@@ -97,6 +97,13 @@ export default function ImpuestosFavorPage() {
 
   const form = useForm<SaldoFavorFormValues>({
     resolver: zodResolver(saldoFavorSchema),
+    defaultValues: {
+      declarationNumber: "",
+      filingDate: undefined,
+      period: undefined,
+      originalAmount: undefined,
+      type: undefined,
+    },
   });
 
   const periodOptions = fiscalDataYears.flatMap((year) =>
@@ -237,6 +244,7 @@ export default function ImpuestosFavorPage() {
                           type="number"
                           placeholder="Ej. 1500.00"
                           {...field}
+                          value={field.value ?? ""}
                         />
                       </FormControl>
                       <FormMessage />
@@ -289,7 +297,7 @@ export default function ImpuestosFavorPage() {
           </CardHeader>
           <CardContent>
             <p className="text-4xl font-bold text-primary">
-              ${totalPending.toFixed(2)}
+              ${(totalPending || 0).toFixed(2)}
             </p>
           </CardContent>
         </Card>
