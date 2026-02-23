@@ -17,12 +17,9 @@ import {
 } from "@/components/ui/sidebar";
 import { Logo } from "@/components/logo";
 import {
-  LayoutDashboard,
   FileText,
   Book,
   FolderArchive,
-  Calculator,
-  BarChart2,
   PiggyBank,
   Bot,
   Briefcase,
@@ -33,12 +30,6 @@ import { UserNav } from "./user-nav";
 import { Button } from "./ui/button";
 
 const navItems = [
-  {
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    tooltip: "Dashboard",
-  },
   {
     href: "/analisis-xml",
     label: "Análisis de XML",
@@ -56,18 +47,6 @@ const navItems = [
     label: "Expediente digital",
     icon: FolderArchive,
     tooltip: "Expediente digital",
-  },
-  {
-    href: "/simulador",
-    label: "Simulador",
-    icon: Calculator,
-    tooltip: "Simulador de facturación",
-  },
-  {
-    href: "/estado-resultados",
-    label: "Estado de resultados",
-    icon: BarChart2,
-    tooltip: "Estado de resultados",
   },
   {
     href: "/impuestos-favor",

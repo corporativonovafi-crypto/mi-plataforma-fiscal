@@ -20,7 +20,7 @@ import { allSaldoFavor } from "@/lib/fiscal-data";
 export default function ImpuestosFavorPage() {
   const totalPending = allSaldoFavor
     .filter((item) => item.status === "Pendiente")
-    .reduce((sum, item) => sum + item.amount, 0);
+    .reduce((sum, item) => sum + (item.amount || 0), 0);
 
   return (
     <div>
@@ -76,7 +76,7 @@ export default function ImpuestosFavorPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      ${item.amount.toFixed(2)}
+                      ${(item.amount || 0).toFixed(2)}
                     </TableCell>
                   </TableRow>
                 ))}

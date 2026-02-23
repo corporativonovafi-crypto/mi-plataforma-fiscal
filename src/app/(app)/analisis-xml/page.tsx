@@ -76,12 +76,12 @@ export default function AnalisisXmlPage() {
                   <TableRow key={index}>
                     <TableCell>{invoice.date}</TableCell>
                     <TableCell className="font-mono text-xs">{invoice.emitterRfc}</TableCell>
-                    <TableCell>${invoice.subtotal.toFixed(2)}</TableCell>
-                    <TableCell>${invoice.iva.toFixed(2)}</TableCell>
-                    <TableCell>${invoice.isrRetained.toFixed(2)}</TableCell>
-                    <TableCell>${invoice.ivaRetained.toFixed(2)}</TableCell>
+                    <TableCell>${(invoice.subtotal || 0).toFixed(2)}</TableCell>
+                    <TableCell>${(invoice.iva || 0).toFixed(2)}</TableCell>
+                    <TableCell>${(invoice.isrRetained || 0).toFixed(2)}</TableCell>
+                    <TableCell>${(invoice.ivaRetained || 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right font-medium">
-                      ${invoice.total.toFixed(2)}
+                      ${(invoice.total || 0).toFixed(2)}
                     </TableCell>
                   </TableRow>
                 ))}
