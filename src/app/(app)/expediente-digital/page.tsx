@@ -7,10 +7,10 @@ import {
   Card,
   CardContent,
   CardHeader,
+  CardFooter,
 } from "@/components/ui/card";
 import {
   Tabs,
-  TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
@@ -35,13 +35,17 @@ export default function ExpedienteDigitalPage() {
     const files = e.target.files;
     if (!files) return;
 
+    const today = new Date();
+    const day = String(today.getDate()).padStart(2, '0');
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+
     const newDocuments: Document[] = Array.from(files).map(file => {
       const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
       return {
         name: file.name,
         type: file.type.startsWith("image/") ? "Imagen" : "Documento",
         size: `${sizeInMB} MB`,
-        date: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        date: `${day}/${month}/${selectedYear}`,
         icon: file.type.startsWith("image/") ? FileImage : File,
       };
     });
@@ -136,11 +140,8 @@ export default function ExpedienteDigitalPage() {
               <UploadCloud className="h-12 w-12 text-muted-foreground" />
               <h3 className="mt-4 text-lg font-semibold">No hay documentos para {selectedYear}</h3>
               <p className="mt-2 text-sm text-muted-foreground">
-                Empieza subiendo tu primer archivo para este año.
+                Empieza a organizar tus documentos usando el botón "Subir Archivo".
               </p>
-              <Button className="mt-6" onClick={handleUploadClick}>
-                  <FileUp className="mr-2 h-4 w-4" /> Subir Archivo
-              </Button>
             </div>
           )}
         </CardContent>
