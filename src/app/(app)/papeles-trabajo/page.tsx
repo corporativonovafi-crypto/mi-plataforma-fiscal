@@ -27,24 +27,48 @@ import {
   TableFooter,
 } from "@/components/ui/table";
 import { Download } from "lucide-react";
-import { getFiscalDataForYear, fiscalDataYears } from "@/lib/fiscal-data";
+import { type MonthlyData } from "@/lib/fiscal-data";
+import { Input } from "@/components/ui/input";
+import { useFiscalData } from "@/context/fiscal-context";
 
 export default function PapelesTrabajoPage() {
+  const { fiscalData, updateFiscalData, fiscalDataYears, getFiscalDataForYear } = useFiscalData();
+  
   const [selectedYear, setSelectedYear] = useState(
     fiscalDataYears[0]?.value || new Date().getFullYear().toString()
   );
+
   const annualData = getFiscalDataForYear(selectedYear);
 
-  const totals = annualData.reduce(
+  const handleDataChange = (
+    rowIndex: number,
+    columnKey: keyof MonthlyData,
+    value: string
+  ) => {
+    const periodToUpdate = annualData[rowIndex].period;
+
+    const newFiscalData = fiscalData.map(month => {
+        if (month.period === periodToUpdate) {
+            return {
+                ...month,
+                [columnKey]: parseFloat(value) || 0
+            };
+        }
+        return month;
+    });
+    updateFiscalData(newFiscalData);
+  };
+
+  const totals = (annualData || []).reduce(
     (acc, month) => {
-      acc.totalIncome += month.totalIncome;
-      acc.totalDeductions += month.totalDeductions;
-      acc.ivaTrasladado += month.ivaTrasladado;
-      acc.ivaAcreditable += month.ivaAcreditable;
-      acc.isrRetenido += month.isrRetenido;
-      acc.ivaRetenido += month.ivaRetenido;
-      acc.isrAPagar += month.isrAPagar;
-      acc.ivaAPagar += month.ivaAPagar;
+      acc.totalIncome += month.totalIncome || 0;
+      acc.totalDeductions += month.totalDeductions || 0;
+      acc.ivaTrasladado += month.ivaTrasladado || 0;
+      acc.ivaAcreditable += month.ivaAcreditable || 0;
+      acc.isrRetenido += month.isrRetenido || 0;
+      acc.ivaRetenido += month.ivaRetenido || 0;
+      acc.isrAPagar += month.isrAPagar || 0;
+      acc.ivaAPagar += month.ivaAPagar || 0;
       return acc;
     },
     {
@@ -64,7 +88,7 @@ export default function PapelesTrabajoPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between">
         <PageHeader
           title="Papeles de Trabajo Anuales"
-          description="Resumen anual de tu actividad fiscal, desglosado por mes."
+          description="Resumen anual de tu actividad fiscal, desglosado por mes. Los datos son editables."
         />
         <div className="flex items-center gap-4 mb-6 md:mb-0">
           <Select value={selectedYear} onValueChange={setSelectedYear}>
@@ -110,17 +134,73 @@ export default function PapelesTrabajoPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {annualData.map((data, index) => (
+                {(annualData || []).map((data, index) => (
                   <TableRow key={index}>
                     <TableCell className="font-medium">{data.periodLabel.replace(` ${selectedYear}`, '')}</TableCell>
-                    <TableCell className="text-right">${(data.totalIncome || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.totalDeductions || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.ivaTrasladado || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.ivaAcreditable || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.isrRetenido || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.ivaRetenido || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.isrAPagar || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">${(data.ivaAPagar || 0).toFixed(2)}</TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.totalIncome}
+                        onChange={(e) => handleDataChange(index, "totalIncome", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.totalDeductions}
+                        onChange={(e) => handleDataChange(index, "totalDeductions", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.ivaTrasladado}
+                        onChange={(e) => handleDataChange(index, "ivaTrasladado", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.ivaAcreditable}
+                        onChange={(e) => handleDataChange(index, "ivaAcreditable", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.isrRetenido}
+                        onChange={(e) => handleDataChange(index, "isrRetenido", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.ivaRetenido}
+                        onChange={(e) => handleDataChange(index, "ivaRetenido", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.isrAPagar}
+                        onChange={(e) => handleDataChange(index, "isrAPagar", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        value={data.ivaAPagar}
+                        onChange={(e) => handleDataChange(index, "ivaAPagar", e.target.value)}
+                        className="h-8 w-28 text-right"
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

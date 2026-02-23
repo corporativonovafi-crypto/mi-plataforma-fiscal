@@ -1,3 +1,5 @@
+"use client";
+
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -15,9 +17,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { allSaldoFavor } from "@/lib/fiscal-data";
+import { useFiscalData } from "@/context/fiscal-context";
 
 export default function ImpuestosFavorPage() {
+  const { allSaldoFavor } = useFiscalData();
+
   const totalPending = allSaldoFavor
     .filter((item) => item.status === "Pendiente")
     .reduce((sum, item) => sum + (item.amount || 0), 0);

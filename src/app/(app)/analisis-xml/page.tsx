@@ -1,3 +1,5 @@
+"use client";
+
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,9 +24,11 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { FileUp, UploadCloud, Download } from "lucide-react";
-import { allInvoices } from "@/lib/fiscal-data";
+import { useFiscalData } from "@/context/fiscal-context";
 
 export default function AnalisisXmlPage() {
+  const { allInvoices } = useFiscalData();
+
   const incomeInvoices = allInvoices.filter(
     (invoice) => invoice.type === "Ingreso"
   );
