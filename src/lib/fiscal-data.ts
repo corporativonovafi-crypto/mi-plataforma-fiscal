@@ -34,7 +34,6 @@ export interface SaldoFavor {
     declarationNumber: string;
     period: string; // The period of the balance, e.g., "2025-05"
     originalAmount: number;
-    type: "IVA" | "ISR";
     status: "Pendiente" | "Recuperado";
 }
 

@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { format } from "date-fns";
-import { CalendarIcon, PlusCircle } from "lucide-react";
+import { PlusCircle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -42,82 +41,35 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { useFiscalData } from "@/context/fiscal-context";
-import { cn } from "@/lib/utils";
 
 const saldoFavorSchema = z.object({
-  filingDate: z.date({
-    required_error: "La fecha de presentación es requerida.",
-  }),
+  filingDate: z.string().min(1, "La fecha de presentación es requerida."),
   declarationNumber: z.string().min(1, "El número de declaración es requerido."),
-  period: z.string({
-    required_error: "El periodo es requerido.",
-  }),
+  period: z.string().min(1, "El periodo es requerido."),
   originalAmount: z.coerce
     .number()
     .positive({ message: "El monto debe ser un número positivo." }),
-  type: z.enum(["IVA", "ISR"], {
-    required_error: "Seleccione el tipo de impuesto.",
-  }),
 });
 
 type SaldoFavorFormValues = z.infer<typeof saldoFavorSchema>;
 
-const months = [
-  { value: "01", label: "Enero" },
-  { value: "02", label: "Febrero" },
-  { value: "03", label: "Marzo" },
-  { value: "04", label: "Abril" },
-  { value: "05", label: "Mayo" },
-  { value: "06", label: "Junio" },
-  { value: "07", label: "Julio" },
-  { value: "08", label: "Agosto" },
-  { value: "09", label: "Septiembre" },
-  { value: "10", label: "Octubre" },
-  { value: "11", label: "Noviembre" },
-  { value: "12", label: "Diciembre" },
-];
-
 export default function ImpuestosFavorPage() {
-  const { allSaldoFavor, addSaldoFavor, fiscalDataYears } = useFiscalData();
+  const { allSaldoFavor, addSaldoFavor } = useFiscalData();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const form = useForm<SaldoFavorFormValues>({
     resolver: zodResolver(saldoFavorSchema),
     defaultValues: {
       declarationNumber: "",
-      filingDate: undefined,
-      period: undefined,
+      filingDate: "",
+      period: "",
       originalAmount: undefined,
-      type: undefined,
     },
   });
 
-  const periodOptions = fiscalDataYears.flatMap((year) =>
-    months.map((month) => ({
-      value: `${year.value}-${month.value}`,
-      label: `${month.label} ${year.label}`,
-    }))
-  );
-
   function onSubmit(data: SaldoFavorFormValues) {
-    addSaldoFavor({
-      ...data,
-      filingDate: format(data.filingDate, "yyyy-MM-dd"),
-    });
+    addSaldoFavor(data);
     form.reset();
     setIsDialogOpen(false);
   }
@@ -158,23 +110,9 @@ export default function ImpuestosFavorPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Periodo (Mes / Ejercicio)</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un periodo" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {periodOptions.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <Input placeholder="Ej. 2025-05" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -183,39 +121,11 @@ export default function ImpuestosFavorPage() {
                   control={form.control}
                   name="filingDate"
                   render={({ field }) => (
-                    <FormItem className="flex flex-col">
+                    <FormItem>
                       <FormLabel>Fecha de Presentación</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Selecciona una fecha</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            disabled={(date) =>
-                              date > new Date() || date < new Date("1900-01-01")
-                            }
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <FormControl>
+                        <Input placeholder="Ej. 2025-06-15" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -247,34 +157,6 @@ export default function ImpuestosFavorPage() {
                           value={field.value ?? ""}
                         />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="type"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Tipo de Impuesto</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona el tipo" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="ISR">
-                            ISR (Impuesto Sobre la Renta)
-                          </SelectItem>
-                          <SelectItem value="IVA">
-                            IVA (Impuesto al Valor Agregado)
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -316,7 +198,6 @@ export default function ImpuestosFavorPage() {
                   <TableHead>Periodo</TableHead>
                   <TableHead>Fecha de Presentación</TableHead>
                   <TableHead>No. Declaración</TableHead>
-                  <TableHead>Tipo de Impuesto</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-right">Monto Original</TableHead>
                 </TableRow>
@@ -330,7 +211,6 @@ export default function ImpuestosFavorPage() {
                       </TableCell>
                       <TableCell>{item.filingDate}</TableCell>
                       <TableCell>{item.declarationNumber}</TableCell>
-                      <TableCell>{item.type}</TableCell>
                       <TableCell>
                         <Badge
                           variant={
@@ -354,7 +234,7 @@ export default function ImpuestosFavorPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
+                    <TableCell colSpan={5} className="text-center h-24">
                       No hay saldos a favor registrados.
                     </TableCell>
                   </TableRow>
