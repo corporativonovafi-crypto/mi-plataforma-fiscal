@@ -23,7 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { FileUp, FileText, Download, Loader2 } from "lucide-react";
+import { FileUp, FileText, Download, Loader2, Trash2 } from "lucide-react";
 import { useFiscalData } from "@/context/fiscal-context";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -119,9 +119,16 @@ export default function AnalisisXmlPage() {
     if (!files) return;
 
     const fileType = type === "Ingreso" ? "income" : "expense";
-    setSelectedFiles(prev => ({ ...prev, [fileType]: Array.from(files) }));
+    setSelectedFiles(prev => ({ ...prev, [fileType]: [...prev[fileType], ...Array.from(files)] }));
 
     if (e.target) e.target.value = "";
+  };
+
+  const handleRemoveFile = (fileToRemove: File, fileType: "income" | "expense") => {
+    setSelectedFiles(prev => ({
+      ...prev,
+      [fileType]: prev[fileType].filter(file => file !== fileToRemove)
+    }));
   };
 
   const handleExtractInfo = async () => {
@@ -246,7 +253,7 @@ export default function AnalisisXmlPage() {
         <CardHeader>
           <CardTitle>Cargar XML de {type}s</CardTitle>
           <CardDescription>
-            Selecciona tus facturas de {type.toLowerCase()}s.
+            Selecciona tus facturas de {type.toLowerCase()}s. Puedes añadir más archivos en selecciones posteriores.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -255,12 +262,18 @@ export default function AnalisisXmlPage() {
           </Button>
           {files.length > 0 && (
             <div className="space-y-2">
-                <p className="text-sm font-medium">Archivos seleccionados:</p>
+                <p className="text-sm font-medium">Archivos seleccionados ({files.length}):</p>
                 <div className="max-h-32 overflow-y-auto rounded-md border p-2 space-y-1">
-                    {files.map(file => (
-                        <div key={file.name} className="flex items-center justify-between text-sm p-1 bg-muted/50 rounded">
+                    {files.map((file, index) => (
+                        <div key={`${file.name}-${index}`} className="flex items-center justify-between text-sm p-1 bg-muted/50 rounded">
                             <span className="truncate pr-2">{file.name}</span>
-                            <Badge variant="secondary">{(file.size / 1024).toFixed(1)} KB</Badge>
+                            <div className="flex items-center gap-1">
+                                <Badge variant="secondary">{(file.size / 1024).toFixed(1)} KB</Badge>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => handleRemoveFile(file, fileType)}>
+                                    <Trash2 className="h-3 w-3" />
+                                    <span className="sr-only">Quitar archivo</span>
+                                </Button>
+                            </div>
                         </div>
                     ))}
                 </div>
