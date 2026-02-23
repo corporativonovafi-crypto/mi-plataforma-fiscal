@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +18,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Download } from "lucide-react";
+import { getFiscalDataForPeriod, fiscalDataPeriods } from "@/lib/fiscal-data";
 
 export default function PapelesTrabajoPage() {
+  const [selectedPeriod, setSelectedPeriod] = useState(
+    fiscalDataPeriods[0].value
+  );
+  const data = getFiscalDataForPeriod(selectedPeriod);
+
+  if (!data) {
+    return <div>No hay datos para el período seleccionado.</div>;
+  }
+
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between">
@@ -25,14 +38,16 @@ export default function PapelesTrabajoPage() {
           description="Resumen automático de tu actividad fiscal del mes seleccionado."
         />
         <div className="flex items-center gap-4 mb-6 md:mb-0">
-          <Select defaultValue="2023-05">
+          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
             <SelectTrigger className="w-[180px]">
               <SelectValue placeholder="Seleccionar mes" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="2023-05">Mayo 2023</SelectItem>
-              <SelectItem value="2023-04">Abril 2023</SelectItem>
-              <SelectItem value="2023-03">Marzo 2023</SelectItem>
+              {fiscalDataPeriods.map((period) => (
+                <SelectItem key={period.value} value={period.value}>
+                  {period.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Button>
@@ -45,10 +60,8 @@ export default function PapelesTrabajoPage() {
       <div className="grid gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Resumen Mensual (Mayo 2023)</CardTitle>
-            <CardDescription>
-              Régimen: RESICO (Simplificado de Confianza)
-            </CardDescription>
+            <CardTitle>Resumen Mensual ({data.periodLabel})</CardTitle>
+            <CardDescription>Régimen: {data.regime}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -56,45 +69,57 @@ export default function PapelesTrabajoPage() {
                 <p className="text-sm font-medium text-muted-foreground">
                   Total Ingresos
                 </p>
-                <p className="text-2xl font-bold">$15,000.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.totalIncome.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium text-muted-foreground">
                   Total Deducciones
                 </p>
-                <p className="text-2xl font-bold">$1,200.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.totalDeductions.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium text-muted-foreground">
                   IVA Trasladado
                 </p>
-                <p className="text-2xl font-bold">$2,400.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.ivaTrasladado.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium text-muted-foreground">
                   IVA Acreditable
                 </p>
-                <p className="text-2xl font-bold">$192.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.ivaAcreditable.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium text-muted-foreground">
                   ISR Retenido
                 </p>
-                <p className="text-2xl font-bold">$1,500.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.isrRetenido.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium text-muted-foreground">
                   IVA Retenido
                 </p>
-                <p className="text-2xl font-bold">$1,600.00</p>
+                <p className="text-2xl font-bold">
+                  ${data.ivaRetenido.toFixed(2)}
+                </p>
               </div>
               <div className="rounded-lg border bg-primary text-primary-foreground p-4">
                 <p className="text-sm font-medium">ISR Estimado a Pagar</p>
-                <p className="text-2xl font-bold">$300.00</p>
+                <p className="text-2xl font-bold">${data.isrAPagar.toFixed(2)}</p>
               </div>
               <div className="rounded-lg border bg-primary text-primary-foreground p-4">
                 <p className="text-sm font-medium">IVA Estimado a Pagar</p>
-                <p className="text-2xl font-bold">$608.00</p>
+                <p className="text-2xl font-bold">${data.ivaAPagar.toFixed(2)}</p>
               </div>
             </div>
           </CardContent>

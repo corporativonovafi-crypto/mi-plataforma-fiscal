@@ -17,42 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { FileUp, UploadCloud, Download } from "lucide-react";
-
-const sampleInvoices = [
-  {
-    emitterRfc: "XEXX010101000",
-    receiverRfc: "XAXX010101000",
-    date: "2023-05-01",
-    subtotal: 5000.0,
-    iva: 800.0,
-    isrRetained: 500.0,
-    ivaRetained: 533.33,
-    total: 4766.67,
-    type: "Ingreso",
-  },
-  {
-    emitterRfc: "ABCD123456789",
-    receiverRfc: "XAXX010101000",
-    date: "2023-05-05",
-    subtotal: 1200.0,
-    iva: 192.0,
-    isrRetained: 0,
-    ivaRetained: 0,
-    total: 1392.0,
-    type: "Gasto",
-  },
-  {
-    emitterRfc: "XEXX010101000",
-    receiverRfc: "XAXX010101000",
-    date: "2023-05-15",
-    subtotal: 10000.0,
-    iva: 1600.0,
-    isrRetained: 1000.0,
-    ivaRetained: 1066.67,
-    total: 9533.33,
-    type: "Ingreso",
-  },
-];
+import { allInvoices } from "@/lib/fiscal-data";
 
 export default function AnalisisXmlPage() {
   return (
@@ -107,7 +72,7 @@ export default function AnalisisXmlPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sampleInvoices.map((invoice, index) => (
+                {allInvoices.map((invoice, index) => (
                   <TableRow key={index}>
                     <TableCell>{invoice.date}</TableCell>
                     <TableCell className="font-mono text-xs">{invoice.emitterRfc}</TableCell>

@@ -15,36 +15,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-
-const saldoHistory = [
-  {
-    month: "Abril 2023",
-    type: "IVA",
-    amount: 150.0,
-    status: "Pendiente",
-  },
-  {
-    month: "Marzo 2023",
-    type: "ISR",
-    amount: 200.0,
-    status: "Pendiente",
-  },
-  {
-    month: "Diciembre 2022",
-    type: "IVA",
-    amount: 540.0,
-    status: "Recuperado",
-  },
-  {
-    month: "Junio 2022",
-    type: "ISR",
-    amount: 320.0,
-    status: "Recuperado",
-  },
-];
+import { allSaldoFavor } from "@/lib/fiscal-data";
 
 export default function ImpuestosFavorPage() {
-  const totalPending = saldoHistory
+  const totalPending = allSaldoFavor
     .filter((item) => item.status === "Pendiente")
     .reduce((sum, item) => sum + item.amount, 0);
 
@@ -87,7 +61,7 @@ export default function ImpuestosFavorPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {saldoHistory.map((item, index) => (
+                {allSaldoFavor.map((item, index) => (
                   <TableRow key={index}>
                     <TableCell className="font-medium">{item.month}</TableCell>
                     <TableCell>{item.type}</TableCell>

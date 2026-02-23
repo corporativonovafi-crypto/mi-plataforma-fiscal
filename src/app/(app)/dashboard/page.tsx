@@ -23,8 +23,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Info, AlertTriangle, FileUp } from "lucide-react";
+import fiscalData, { lastMovements, allSaldoFavor } from "@/lib/fiscal-data";
 
 export default function DashboardPage() {
+  const currentMonthData = fiscalData[0]; // Mayo 2023
+  const previousMonthData = fiscalData[1]; // Abril 2023
+
+  const estimatedTax = currentMonthData.isrAPagar + currentMonthData.ivaAPagar;
+  const netProfit = currentMonthData.totalIncome - currentMonthData.totalDeductions - estimatedTax;
+  
+  const previousNetProfit = previousMonthData.totalIncome - previousMonthData.totalDeductions - (previousMonthData.isrAPagar + previousMonthData.ivaAPagar);
+  const profitChange = ((netProfit - previousNetProfit) / previousNetProfit) * 100;
+
+  const saldoFavorTotal = allSaldoFavor.filter(s => s.status === 'Pendiente').reduce((acc, curr) => acc + curr.amount, 0);
+
   return (
     <TooltipProvider>
       <div className="flex flex-col gap-8">
@@ -46,7 +58,7 @@ export default function DashboardPage() {
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="max-w-xs">
-                      Cálculo aproximado de tus impuestos (ISR) basado en tus
+                      Cálculo aproximado de tus impuestos (ISR + IVA) basado en tus
                       ingresos y gastos del mes.
                     </p>
                   </TooltipContent>
@@ -55,7 +67,7 @@ export default function DashboardPage() {
               <span className="text-muted-foreground">MXN</span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">$1,250.50</div>
+              <div className="text-2xl font-bold">${estimatedTax.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">
                 Basado en el mes actual
               </p>
@@ -81,9 +93,9 @@ export default function DashboardPage() {
               <span className="text-muted-foreground">MXN</span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">$8,340.00</div>
+              <div className="text-2xl font-bold">${netProfit.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">
-                +15.2% vs el mes pasado
+                {profitChange >= 0 ? '+' : ''}{profitChange.toFixed(1)}% vs el mes pasado
               </p>
             </CardContent>
           </Card>
@@ -108,7 +120,7 @@ export default function DashboardPage() {
               <span className="text-muted-foreground">MXN</span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">$350.00</div>
+              <div className="text-2xl font-bold">${saldoFavorTotal.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">
                 Acumulado del año fiscal
               </p>
@@ -160,42 +172,20 @@ export default function DashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <TableRow>
-                    <TableCell>
-                      <div className="font-medium">Servicios de Consultoría</div>
-                      <div className="text-sm text-muted-foreground">
-                        Factura #A-1024
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">Ingreso</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">$2,500.00</TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>
-                      <div className="font-medium">Licencia de Software</div>
-                       <div className="text-sm text-muted-foreground">
-                        Factura #S-843
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50">Gasto</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">-$150.00</TableCell>
-                  </TableRow>
-                   <TableRow>
-                    <TableCell>
-                      <div className="font-medium">Venta de producto</div>
-                       <div className="text-sm text-muted-foreground">
-                        Factura #A-1025
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">Ingreso</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">$750.00</TableCell>
-                  </TableRow>
+                  {lastMovements.map((movement) => (
+                    <TableRow key={movement.id}>
+                      <TableCell>
+                        <div className="font-medium">{movement.concept}</div>
+                        <div className="text-sm text-muted-foreground">
+                          Factura #{movement.id}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={movement.type === 'Ingreso' ? "text-green-600 border-green-200 bg-green-50" : "text-red-600 border-red-200 bg-red-50"}>{movement.type}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{movement.type === 'Gasto' ? '-' : ''}${movement.total.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </CardContent>
