@@ -31,6 +31,8 @@ function getResicoIsrRate(monthlyIncome: number): number {
 
 export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
   const [fiscalData, setFiscalData] = useState<MonthlyData[]>(initialFiscalData);
+  // Separate state for saldos a favor
+  const [allSaldoFavor, setAllSaldoFavor] = useState<SaldoFavor[]>(initialFiscalData.flatMap(d => d.saldoFavor));
 
   const updateFiscalData = (updatedData: MonthlyData[]) => {
     const recalculatedData = updatedData.map(month => {
@@ -57,18 +59,8 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
         id: new Date().toISOString() + Math.random(),
         status: 'Pendiente' 
     };
-    const periodToUpdate = newRecord.period;
-
-    const updatedData = fiscalData.map(month => {
-        if (month.period === periodToUpdate) {
-            return {
-                ...month,
-                saldoFavor: [...month.saldoFavor, recordWithIdAndStatus],
-            };
-        }
-        return month;
-    });
-    setFiscalData(updatedData);
+    // Add to the separate saldos state
+    setAllSaldoFavor(prev => [...prev, recordWithIdAndStatus]);
   };
 
   const getFiscalDataForYear = (year: string) => {
@@ -76,14 +68,13 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
   };
   
   const allInvoices = fiscalData.flatMap(d => d.invoices);
-  const allSaldoFavor = fiscalData.flatMap(d => d.saldoFavor);
 
   const value = {
     fiscalData,
     updateFiscalData,
     getFiscalDataForYear,
     allInvoices,
-    allSaldoFavor,
+    allSaldoFavor, // This now comes from its own state
     addSaldoFavor,
     fiscalDataYears: initialFiscalDataYears
   };
