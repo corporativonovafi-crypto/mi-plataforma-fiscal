@@ -109,20 +109,28 @@ export default function AnalisisXmlPage() {
   const { allInvoices, fiscalData, updateFiscalData } = useFiscalData();
   const { toast } = useToast();
 
-  const incomeFileInputRef = useRef<HTMLInputElement>(null);
-  const expenseFileInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadType, setUploadType] = useState<"income" | "expense" | null>(null);
   
   const [selectedFiles, setSelectedFiles] = useState<{ income: File[], expense: File[] }>({ income: [], expense: [] });
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>, type: "Ingreso" | "Gasto") => {
-    const files = e.target.files;
-    if (!files) return;
+  const handleUploadClick = (type: "income" | "expense") => {
+    setUploadType(type);
+    fileInputRef.current?.click();
+  };
 
-    const fileType = type === "Ingreso" ? "income" : "expense";
-    setSelectedFiles(prev => ({ ...prev, [fileType]: [...prev[fileType], ...Array.from(files)] }));
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || !uploadType) return;
+
+    setSelectedFiles(prev => ({
+       ...prev,
+       [uploadType]: [...prev[uploadType], ...Array.from(files)]
+    }));
 
     if (e.target) e.target.value = "";
+    setUploadType(null);
   };
 
   const handleRemoveFile = (fileToRemove: File, fileType: "income" | "expense") => {
@@ -286,7 +294,6 @@ export default function AnalisisXmlPage() {
   const renderFileUploadCard = (type: "Ingreso" | "Gasto") => {
     const fileType = type === 'Ingreso' ? 'income' : 'expense';
     const files = selectedFiles[fileType];
-    const fileInputRef = type === 'Ingreso' ? incomeFileInputRef : expenseFileInputRef;
 
     return (
       <Card>
@@ -297,7 +304,7 @@ export default function AnalisisXmlPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Button onClick={() => fileInputRef.current?.click()} variant="outline" className="w-full">
+          <Button onClick={() => handleUploadClick(fileType)} variant="outline" className="w-full">
             <FileUp className="mr-2 h-4 w-4" /> Seleccionar Archivos XML
           </Button>
           {files.length > 0 && (
@@ -329,16 +336,8 @@ export default function AnalisisXmlPage() {
       <input
         type="file"
         multiple
-        ref={incomeFileInputRef}
-        onChange={(e) => handleFileChange(e, "Ingreso")}
-        className="hidden"
-        accept=".xml"
-      />
-      <input
-        type="file"
-        multiple
-        ref={expenseFileInputRef}
-        onChange={(e) => handleFileChange(e, "Gasto")}
+        ref={fileInputRef}
+        onChange={handleFileChange}
         className="hidden"
         accept=".xml"
       />
