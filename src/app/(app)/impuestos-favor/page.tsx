@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -42,10 +42,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useFiscalData } from "@/context/fiscal-context";
+import { type SaldoFavor } from "@/lib/fiscal-data";
 
 const saldoFavorSchema = z.object({
   filingDate: z.string().min(1, "La fecha de presentación es requerida."),
-  declarationNumber: z.string().min(1, "El número de declaración es requerido."),
+  declarationNumber: z
+    .string()
+    .min(1, "El número de declaración es requerido."),
   period: z.string().min(1, "El periodo es requerido."),
   originalAmount: z.coerce
     .number()
@@ -55,8 +58,9 @@ const saldoFavorSchema = z.object({
 type SaldoFavorFormValues = z.infer<typeof saldoFavorSchema>;
 
 export default function ImpuestosFavorPage() {
-  const { allSaldoFavor, addSaldoFavor } = useFiscalData();
+  const { allSaldoFavor, addSaldoFavor, updateSaldoFavor } = useFiscalData();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<SaldoFavor | null>(null);
 
   const form = useForm<SaldoFavorFormValues>({
     resolver: zodResolver(saldoFavorSchema),
@@ -68,11 +72,41 @@ export default function ImpuestosFavorPage() {
     },
   });
 
+  useEffect(() => {
+    if (isDialogOpen) {
+      if (editingRecord) {
+        form.reset({
+          filingDate: editingRecord.filingDate,
+          declarationNumber: editingRecord.declarationNumber,
+          period: editingRecord.period,
+          originalAmount: editingRecord.originalAmount,
+        });
+      } else {
+        form.reset({
+          declarationNumber: "",
+          filingDate: "",
+          period: "",
+          originalAmount: undefined,
+        });
+      }
+    }
+  }, [editingRecord, isDialogOpen, form]);
+
   function onSubmit(data: SaldoFavorFormValues) {
-    addSaldoFavor(data);
+    if (editingRecord) {
+      updateSaldoFavor({ ...editingRecord, ...data });
+    } else {
+      addSaldoFavor(data);
+    }
     form.reset();
+    setEditingRecord(null);
     setIsDialogOpen(false);
   }
+
+  const handleEditClick = (record: SaldoFavor) => {
+    setEditingRecord(record);
+    setIsDialogOpen(true);
+  };
 
   const totalPending = allSaldoFavor
     .filter((item) => item.status === "Pendiente")
@@ -87,16 +121,19 @@ export default function ImpuestosFavorPage() {
         />
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button>
+            <Button onClick={() => setEditingRecord(null)}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Agregar Saldo a Favor
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle>Registrar Nuevo Saldo a Favor</DialogTitle>
+              <DialogTitle>
+                {editingRecord ? "Editar" : "Registrar Nuevo"} Saldo a Favor
+              </DialogTitle>
               <DialogDescription>
-                Completa el formulario para añadir un nuevo registro.
+                Completa el formulario para{" "}
+                {editingRecord ? "actualizar" : "añadir"} un nuevo registro.
               </DialogDescription>
             </DialogHeader>
             <Form {...form}>
@@ -200,6 +237,7 @@ export default function ImpuestosFavorPage() {
                   <TableHead>No. Declaración</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-right">Monto Original</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -230,11 +268,21 @@ export default function ImpuestosFavorPage() {
                       <TableCell className="text-right">
                         ${(item.originalAmount || 0).toFixed(2)}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEditClick(item)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                          <span className="sr-only">Editar</span>
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">
+                    <TableCell colSpan={6} className="text-center h-24">
                       No hay saldos a favor registrados.
                     </TableCell>
                   </TableRow>

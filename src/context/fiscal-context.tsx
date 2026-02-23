@@ -14,6 +14,7 @@ interface FiscalContextType {
   allInvoices: any[]; // Invoice type
   allSaldoFavor: SaldoFavor[];
   addSaldoFavor: (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => void;
+  updateSaldoFavor: (updatedRecord: SaldoFavor) => void;
   fiscalDataYears: { value: string; label: string; }[];
 }
 
@@ -63,6 +64,10 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     setAllSaldoFavor(prev => [...prev, recordWithIdAndStatus]);
   };
 
+  const updateSaldoFavor = (updatedRecord: SaldoFavor) => {
+    setAllSaldoFavor(prev => prev.map(item => item.id === updatedRecord.id ? updatedRecord : item));
+  };
+
   const getFiscalDataForYear = (year: string) => {
     return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(a.period).getTime() - new Date(b.period).getTime());
   };
@@ -76,6 +81,7 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     allInvoices,
     allSaldoFavor, // This now comes from its own state
     addSaldoFavor,
+    updateSaldoFavor,
     fiscalDataYears: initialFiscalDataYears
   };
 
