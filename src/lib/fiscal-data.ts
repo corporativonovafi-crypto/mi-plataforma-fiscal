@@ -1,6 +1,6 @@
 export interface MonthlyData {
-  period: string; // e.g., "2023-05"
-  periodLabel: string; // e.g., "Mayo 2023"
+  period: string; // e.g., "2025-05"
+  periodLabel: string; // e.g., "Mayo 2025"
   regime: string;
   totalIncome: number;
   totalDeductions: number;
@@ -35,12 +35,12 @@ export interface SaldoFavor {
     status: "Pendiente" | "Recuperado";
 }
 
-const mayo2023Invoices: Invoice[] = [
+const mayo2025Invoices: Invoice[] = [
     {
         id: "A-1024",
         emitterRfc: "XEXX010101000",
         receiverRfc: "XAXX010101000",
-        date: "2023-05-01",
+        date: "2025-05-01",
         subtotal: 10000.0,
         iva: 1600.0,
         isrRetained: 1000.0,
@@ -53,7 +53,7 @@ const mayo2023Invoices: Invoice[] = [
         id: "A-1025",
         emitterRfc: "XEXX010101000",
         receiverRfc: "XAXX010101000",
-        date: "2023-05-15",
+        date: "2025-05-15",
         subtotal: 5000.0,
         iva: 800.0,
         isrRetained: 500.0,
@@ -66,7 +66,7 @@ const mayo2023Invoices: Invoice[] = [
         id: "S-843",
         emitterRfc: "ABCD123456789",
         receiverRfc: "XAXX010101000",
-        date: "2023-05-05",
+        date: "2025-05-05",
         subtotal: 1200.0,
         iva: 192.0,
         isrRetained: 0,
@@ -79,8 +79,8 @@ const mayo2023Invoices: Invoice[] = [
 
 const fiscalData: MonthlyData[] = [
   {
-    period: "2023-05",
-    periodLabel: "Mayo 2023",
+    period: "2025-05",
+    periodLabel: "Mayo 2025",
     regime: "RESICO (Simplificado de Confianza)",
     totalIncome: 15000.0,
     totalDeductions: 1200.0,
@@ -90,16 +90,16 @@ const fiscalData: MonthlyData[] = [
     ivaRetenido: 1600.0,
     isrAPagar: 300.0,
     ivaAPagar: 608.0,
-    invoices: mayo2023Invoices,
+    invoices: mayo2025Invoices,
     saldoFavor: [
         {
-            month: "Abril 2023",
+            month: "Abril 2025",
             type: "IVA",
             amount: 150.0,
             status: "Pendiente",
         },
         {
-            month: "Marzo 2023",
+            month: "Marzo 2025",
             type: "ISR",
             amount: 200.0,
             status: "Pendiente",
@@ -107,8 +107,8 @@ const fiscalData: MonthlyData[] = [
     ]
   },
   {
-    period: "2023-04",
-    periodLabel: "Abril 2023",
+    period: "2025-04",
+    periodLabel: "Abril 2025",
     regime: "RESICO (Simplificado de Confianza)",
     totalIncome: 12480.0,
     totalDeductions: 1100.0,
@@ -123,7 +123,7 @@ const fiscalData: MonthlyData[] = [
             id: "A-1022",
             emitterRfc: "XEXX010101000",
             receiverRfc: "XAXX010101000",
-            date: "2023-04-10",
+            date: "2025-04-10",
             subtotal: 12480.0,
             iva: 1996.8,
             isrRetenido: 1248.0,
@@ -136,7 +136,7 @@ const fiscalData: MonthlyData[] = [
             id: "S-842",
             emitterRfc: "EFGH543210ZYX",
             receiverRfc: "XAXX010101000",
-            date: "2023-04-15",
+            date: "2025-04-15",
             subtotal: 1100.0,
             iva: 176.0,
             isrRetained: 0,
@@ -149,8 +149,8 @@ const fiscalData: MonthlyData[] = [
     saldoFavor: []
   },
   {
-    period: "2023-03",
-    periodLabel: "Marzo 2023",
+    period: "2025-03",
+    periodLabel: "Marzo 2025",
     regime: "RESICO (Simplificado de Confianza)",
     totalIncome: 13500.0,
     totalDeductions: 2000.0,
@@ -169,13 +169,13 @@ export const allInvoices: Invoice[] = fiscalData.flatMap(d => d.invoices);
 export const allSaldoFavor: SaldoFavor[] = [
     ...fiscalData.flatMap(d => d.saldoFavor),
     {
-        month: "Diciembre 2022",
+        month: "Diciembre 2024",
         type: "IVA",
         amount: 540.0,
         status: "Recuperado",
     },
     {
-        month: "Junio 2022",
+        month: "Junio 2024",
         type: "ISR",
         amount: 320.0,
         status: "Recuperado",
