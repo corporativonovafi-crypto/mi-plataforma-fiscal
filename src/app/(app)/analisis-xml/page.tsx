@@ -183,7 +183,7 @@ export default function AnalisisXmlPage() {
     await processFiles(selectedFiles.expense, "Gasto");
 
 
-    if (newInvoices.length > 0) {
+    if (newInvoices.length > 0 || selectedFiles.income.length > 0 || selectedFiles.expense.length > 0) {
         const today = new Date();
         let period = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, "0")}`;
         const periodExists = fiscalData.some((month) => month.period === period);
@@ -199,21 +199,29 @@ export default function AnalisisXmlPage() {
         
         const updatedFiscalData = fiscalData.map((month) => {
             if (month.period === period) {
+                // When extracting, we replace the previous invoices for the period
+                // with the newly extracted ones, and recalculate totals.
                 const monthUpdate = {
-                ...month,
-                invoices: [...month.invoices, ...newInvoices],
+                    ...month,
+                    invoices: newInvoices,
+                    totalIncome: 0,
+                    totalDeductions: 0,
+                    ivaTrasladado: 0,
+                    ivaAcreditable: 0,
+                    isrRetenido: 0,
+                    ivaRetenido: 0,
                 };
 
                 newInvoices.forEach((newInvoice) => {
-                if (newInvoice.type === "Ingreso") {
-                    monthUpdate.totalIncome += newInvoice.subtotal;
-                    monthUpdate.ivaTrasladado += newInvoice.iva;
-                    monthUpdate.isrRetenido += newInvoice.isrRetained;
-                    monthUpdate.ivaRetenido += newInvoice.ivaRetained;
-                } else {
-                    monthUpdate.totalDeductions += newInvoice.subtotal;
-                    monthUpdate.ivaAcreditable += newInvoice.iva;
-                }
+                    if (newInvoice.type === "Ingreso") {
+                        monthUpdate.totalIncome += newInvoice.subtotal;
+                        monthUpdate.ivaTrasladado += newInvoice.iva;
+                        monthUpdate.isrRetenido += newInvoice.isrRetained;
+                        monthUpdate.ivaRetenido += newInvoice.ivaRetained;
+                    } else {
+                        monthUpdate.totalDeductions += newInvoice.subtotal;
+                        monthUpdate.ivaAcreditable += newInvoice.iva;
+                    }
                 });
 
                 return monthUpdate;
