@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import initialFiscalData, { 
   type MonthlyData,
+  type SaldoFavor,
   fiscalDataYears as initialFiscalDataYears 
 } from '@/lib/fiscal-data';
 
@@ -11,7 +12,8 @@ interface FiscalContextType {
   updateFiscalData: (updatedData: MonthlyData[]) => void;
   getFiscalDataForYear: (year: string) => MonthlyData[];
   allInvoices: any[]; // Invoice type
-  allSaldoFavor: any[]; // SaldoFavor type
+  allSaldoFavor: SaldoFavor[];
+  addSaldoFavor: (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => void;
   fiscalDataYears: { value: string; label: string; }[];
 }
 
@@ -49,6 +51,26 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     setFiscalData(recalculatedData);
   };
   
+  const addSaldoFavor = (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => {
+    const recordWithIdAndStatus: SaldoFavor = { 
+        ...newRecord, 
+        id: new Date().toISOString() + Math.random(),
+        status: 'Pendiente' 
+    };
+    const periodToUpdate = newRecord.period;
+
+    const updatedData = fiscalData.map(month => {
+        if (month.period === periodToUpdate) {
+            return {
+                ...month,
+                saldoFavor: [...month.saldoFavor, recordWithIdAndStatus],
+            };
+        }
+        return month;
+    });
+    setFiscalData(updatedData);
+  };
+
   const getFiscalDataForYear = (year: string) => {
     return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(a.period).getTime() - new Date(b.period).getTime());
   };
@@ -62,6 +84,7 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     getFiscalDataForYear,
     allInvoices,
     allSaldoFavor,
+    addSaldoFavor,
     fiscalDataYears: initialFiscalDataYears
   };
 

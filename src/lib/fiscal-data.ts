@@ -29,9 +29,12 @@ export interface Invoice {
 }
 
 export interface SaldoFavor {
-    month: string;
+    id: string;
+    filingDate: string;
+    declarationNumber: string;
+    period: string; // The period of the balance, e.g., "2025-05"
+    originalAmount: number;
     type: "IVA" | "ISR";
-    amount: number;
     status: "Pendiente" | "Recuperado";
 }
 
