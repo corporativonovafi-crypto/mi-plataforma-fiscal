@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -48,7 +47,9 @@ export default function MisServiciosPage() {
                 </li>
                 <li className="flex items-center">
                   <CheckCircle className="h-4 w-4 mr-2 text-green-500" />
-                  <span>Asesoría para la selección del régimen fiscal adecuado.</span>
+                  <span>
+                    Asesoría para la selección del régimen fiscal adecuado.
+                  </span>
                 </li>
               </ul>
             </CardContent>
@@ -63,17 +64,22 @@ export default function MisServiciosPage() {
               <div className="flex items-center">
                 <div className="font-semibold text-lg">Tu Nombre Aquí</div>
               </div>
-              <div className="flex items-center gap-2">
+              <a
+                href="https://wa.me/523329282271"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 hover:text-primary transition-colors"
+              >
                 <Phone className="h-4 w-4 text-muted-foreground" />
-                <span>+52 55 1234 5678</span>
-              </div>
-              <div className="flex items-center gap-2">
+                <span>33 2928 2271</span>
+              </a>
+              <a
+                href="mailto:corporativonovafi@gamil.com"
+                className="flex items-center gap-2 hover:text-primary transition-colors"
+              >
                 <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>tu.correo@ejemplo.com</span>
-              </div>
-              <Button className="w-full mt-4 bg-accent text-accent-foreground hover:bg-accent/90">
-                Contactar Ahora
-              </Button>
+                <span>corporativonovafi@gamil.com</span>
+              </a>
             </CardContent>
           </Card>
         </div>
