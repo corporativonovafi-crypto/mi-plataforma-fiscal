@@ -62,7 +62,7 @@ export default function MisServiciosPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center">
-                <div className="font-semibold text-lg">Tu Nombre Aquí</div>
+                <div className="font-semibold text-lg">Eliezer Doño Andrade</div>
               </div>
               <a
                 href="https://wa.me/523329282271"
@@ -74,11 +74,11 @@ export default function MisServiciosPage() {
                 <span>33 2928 2271</span>
               </a>
               <a
-                href="mailto:corporativonovafi@gamil.com"
+                href="mailto:corporativonovafi@gmail.com"
                 className="flex items-center gap-2 hover:text-primary transition-colors"
               >
                 <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>corporativonovafi@gamil.com</span>
+                <span>corporativonovafi@gmail.com</span>
               </a>
             </CardContent>
           </Card>
