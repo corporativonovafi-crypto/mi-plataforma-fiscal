@@ -185,21 +185,15 @@ export default function PapelesTrabajoPage() {
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        value={data.isrAPagar}
-                        onChange={(e) => handleDataChange(index, "isrAPagar", e.target.value)}
-                        className="h-8 w-28 text-right"
-                      />
+                     <TableCell className="text-right">
+                      <div className="h-8 w-28 flex items-center justify-end font-medium pr-3">
+                        <span>${(data.isrAPagar || 0).toFixed(2)}</span>
+                      </div>
                     </TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        value={data.ivaAPagar}
-                        onChange={(e) => handleDataChange(index, "ivaAPagar", e.target.value)}
-                        className="h-8 w-28 text-right"
-                      />
+                    <TableCell className="text-right">
+                      <div className="h-8 w-28 flex items-center justify-end font-medium pr-3">
+                        <span>${(data.ivaAPagar || 0).toFixed(2)}</span>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

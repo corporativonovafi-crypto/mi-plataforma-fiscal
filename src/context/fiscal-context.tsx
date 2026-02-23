@@ -2,9 +2,7 @@
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import initialFiscalData, { 
-  type MonthlyData, 
-  allInvoices as initialAllInvoices, 
-  allSaldoFavor as initialAllSaldoFavor, 
+  type MonthlyData,
   fiscalDataYears as initialFiscalDataYears 
 } from '@/lib/fiscal-data';
 
@@ -19,33 +17,44 @@ interface FiscalContextType {
 
 const FiscalContext = createContext<FiscalContextType | undefined>(undefined);
 
+function getResicoIsrRate(monthlyIncome: number): number {
+    if (monthlyIncome <= 25000) return 0.01;
+    if (monthlyIncome <= 50000) return 0.011;
+    if (monthlyIncome <= 83333.33) return 0.015;
+    if (monthlyIncome <= 208333.33) return 0.02;
+    // Max income for RESICO is 3.5M annually
+    if (monthlyIncome <= 3500000 / 12) return 0.025;
+    return 0.025; // or handle as out of regime
+}
+
 export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
   const [fiscalData, setFiscalData] = useState<MonthlyData[]>(initialFiscalData);
 
   const updateFiscalData = (updatedData: MonthlyData[]) => {
-    setFiscalData(updatedData);
+    const recalculatedData = updatedData.map(month => {
+        // Only calculate if regime is RESICO
+        if (month.regime.includes("RESICO")) {
+            const totalIsr = month.totalIncome * getResicoIsrRate(month.totalIncome);
+            const calculatedIsrAPagar = totalIsr - month.isrRetenido;
+            const calculatedIvaAPagar = month.ivaTrasladado - month.ivaAcreditable - month.ivaRetenido;
+
+            return {
+                ...month,
+                isrAPagar: Math.max(0, calculatedIsrAPagar),
+                ivaAPagar: Math.max(0, calculatedIvaAPagar),
+            };
+        }
+        return month;
+    });
+    setFiscalData(recalculatedData);
   };
   
   const getFiscalDataForYear = (year: string) => {
-    return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(b.period).getTime() - new Date(a.period).getTime());
+    return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(a.period).getTime() - new Date(b.period).getTime());
   };
   
   const allInvoices = fiscalData.flatMap(d => d.invoices);
-  const allSaldoFavor = [
-    ...fiscalData.flatMap(d => d.saldoFavor),
-    {
-        month: "Diciembre 2024",
-        type: "IVA",
-        amount: 540.0,
-        status: "Recuperado",
-    },
-    {
-        month: "Junio 2024",
-        type: "ISR",
-        amount: 320.0,
-        status: "Recuperado",
-    }
-  ];
+  const allSaldoFavor = fiscalData.flatMap(d => d.saldoFavor);
 
   const value = {
     fiscalData,
