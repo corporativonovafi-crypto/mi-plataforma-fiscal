@@ -1,4 +1,3 @@
-
 "use client";
 
 import { PageHeader } from "@/components/page-header";
@@ -24,101 +23,191 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { FileUp, UploadCloud, Download } from "lucide-react";
+import { FileUp, FileText, Download, Loader2 } from "lucide-react";
 import { useFiscalData } from "@/context/fiscal-context";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { type Invoice } from "@/lib/fiscal-data";
+import { Badge } from "@/components/ui/badge";
+
+// This parser is simplified and may not handle all CFDI versions or edge cases.
+const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: string } => {
+    try {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlString, "application/xml");
+
+        if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+            return { error: "El archivo no es un XML válido." };
+        }
+
+        const comprobante = xmlDoc.getElementsByTagName("cfdi:Comprobante")[0];
+        if (!comprobante) {
+            return { error: "No es un CFDI válido (falta <cfdi:Comprobante>)." };
+        }
+
+        const emisor = xmlDoc.getElementsByTagName("cfdi:Emisor")[0];
+        const receptor = xmlDoc.getElementsByTagName("cfdi:Receptor")[0];
+        const impuestos = xmlDoc.getElementsByTagName("cfdi:Impuestos")[0];
+        
+        const getAttribute = (element: Element | undefined, attribute: string): string => {
+            return element?.getAttribute(attribute) || '';
+        }
+
+        let subtotal = parseFloat(getAttribute(comprobante, "SubTotal"));
+        let total = parseFloat(getAttribute(comprobante, "Total"));
+        
+        let ivaTrasladado = 0;
+        let isrRetenido = 0;
+        let ivaRetenido = 0;
+
+        if (impuestos) {
+            const trasladosNodes = impuestos.getElementsByTagName("cfdi:Traslado");
+            for (let i = 0; i < trasladosNodes.length; i++) {
+                const traslado = trasladosNodes[i];
+                if (traslado.getAttribute("Impuesto") === "002") { // IVA
+                    ivaTrasladado += parseFloat(getAttribute(traslado, "Importe") || "0");
+                }
+            }
+
+            const retencionesNodes = impuestos.getElementsByTagName("cfdi:Retencion");
+            for (let i = 0; i < retencionesNodes.length; i++) {
+                const retencion = retencionesNodes[i];
+                const importe = parseFloat(getAttribute(retencion, "Importe") || "0");
+                if (getAttribute(retencion, "Impuesto") === "001") { // ISR
+                    isrRetenido += importe;
+                } else if (getAttribute(retencion, "Impuesto") === "002") { // IVA Retenido
+                    ivaRetenido += importe;
+                }
+            }
+        }
+        
+        const conceptos = xmlDoc.getElementsByTagName("cfdi:Concepto");
+        const concept = getAttribute(conceptos[0], 'Descripcion') || 'Sin descripción';
+        
+        const parsedInvoice = {
+            emitterRfc: getAttribute(emisor, "Rfc"),
+            receiverRfc: getAttribute(receptor, "Rfc"),
+            date: getAttribute(comprobante, "Fecha").split("T")[0],
+            subtotal: subtotal,
+            iva: ivaTrasladado,
+            isrRetained: isrRetenido,
+            ivaRetained: ivaRetenido,
+            total: total,
+            concept: concept,
+        };
+
+        return parsedInvoice;
+
+    } catch (e) {
+        return { error: "Ocurrió un error inesperado al procesar el archivo." };
+    }
+};
+
 
 export default function AnalisisXmlPage() {
   const { allInvoices, fiscalData, updateFiscalData } = useFiscalData();
   const { toast } = useToast();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadType, setUploadType] = useState<"Ingreso" | "Gasto" | null>(
-    null
-  );
+  const incomeFileInputRef = useRef<HTMLInputElement>(null);
+  const expenseFileInputRef = useRef<HTMLInputElement>(null);
+  
+  const [selectedFiles, setSelectedFiles] = useState<{ income: File[], expense: File[] }>({ income: [], expense: [] });
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleUploadClick = (type: "Ingreso" | "Gasto") => {
-    setUploadType(type);
-    fileInputRef.current?.click();
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>, type: "Ingreso" | "Gasto") => {
+    const files = e.target.files;
+    if (!files) return;
+
+    const fileType = type === "Ingreso" ? "income" : "expense";
+    setSelectedFiles(prev => ({ ...prev, [fileType]: Array.from(files) }));
+
+    if (e.target) e.target.value = "";
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || !uploadType) return;
+  const handleExtractInfo = async (type: "Ingreso" | "Gasto") => {
+    const fileType = type === 'Ingreso' ? 'income' : 'expense';
+    const filesToProcess = selectedFiles[fileType];
 
-    const today = new Date();
-    let period = `${today.getFullYear()}-${(today.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}`;
-
-    const periodExists = fiscalData.some((month) => month.period === period);
-
-    if (!periodExists) {
-      period = fiscalData[0]?.period || "2025-01";
-      toast({
-        title: "Periodo no encontrado",
-        description: `El periodo actual no existe. Añadiendo al periodo por defecto: ${period}.`,
-        variant: "destructive",
-      });
+    if (filesToProcess.length === 0) {
+      toast({ title: "No hay archivos seleccionados", variant: "destructive" });
+      return;
     }
 
-    const newInvoices: Invoice[] = Array.from(files).map((file, i) => {
-      const subtotal = Math.random() * 5000 + 100;
-      const iva = subtotal * 0.16;
-      const isrRetained = uploadType === "Ingreso" ? subtotal * 0.0125 : 0;
-      const ivaRetained = uploadType === "Ingreso" ? iva * (2 / 3) : 0;
-      return {
-        id: new Date().toISOString() + i,
-        emitterRfc: "SAT970701NN3",
-        receiverRfc: "CUPF810205HTA",
-        date: today.toISOString().split("T")[0],
-        subtotal,
-        iva,
-        isrRetained,
-        ivaRetained,
-        total: subtotal + iva - isrRetained - ivaRetained,
-        type: uploadType!,
-        concept: `Simulado de ${file.name}`,
-      };
-    });
+    setIsLoading(true);
+    let successfulCount = 0;
+    let errorCount = 0;
 
-    const updatedFiscalData = fiscalData.map((month) => {
-      if (month.period === period) {
-        const monthUpdate = {
-          ...month,
-          invoices: [...month.invoices, ...newInvoices],
-        };
+    const newInvoices: Invoice[] = [];
 
-        newInvoices.forEach((newInvoice) => {
-          if (uploadType === "Ingreso") {
-            monthUpdate.totalIncome += newInvoice.subtotal;
-            monthUpdate.ivaTrasladado += newInvoice.iva;
-            monthUpdate.isrRetenido += newInvoice.isrRetained;
-            monthUpdate.ivaRetenido += newInvoice.ivaRetained;
-          } else {
-            monthUpdate.totalDeductions += newInvoice.subtotal;
-            monthUpdate.ivaAcreditable += newInvoice.iva;
-          }
+    for (const file of filesToProcess) {
+      const xmlText = await file.text();
+      const parsedData = parseCfdi(xmlText);
+
+      if ('error' in parsedData) {
+        errorCount++;
+        toast({
+            title: `Error en ${file.name}`,
+            description: parsedData.error,
+            variant: "destructive"
         });
-
-        return monthUpdate;
+        continue;
       }
-      return month;
-    });
 
-    updateFiscalData(updatedFiscalData);
-
-    toast({
-      title: "Archivos procesados (simulado)",
-      description: `${files.length} facturas de ${uploadType} han sido añadidas al periodo ${period}.`,
-    });
-
-    if (e.target) {
-      e.target.value = "";
+      newInvoices.push({
+        ...parsedData,
+        id: new Date().toISOString() + Math.random(),
+        type,
+      });
+      successfulCount++;
     }
-    setUploadType(null);
+
+    if (newInvoices.length > 0) {
+        const today = new Date();
+        let period = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, "0")}`;
+        const periodExists = fiscalData.some((month) => month.period === period);
+
+        if (!periodExists) {
+            period = fiscalData[0]?.period || "2025-01";
+            toast({
+                title: "Periodo actual no encontrado",
+                description: `Añadiendo facturas al periodo por defecto: ${period}.`,
+                variant: "destructive",
+            });
+        }
+        
+        const updatedFiscalData = fiscalData.map((month) => {
+            if (month.period === period) {
+                const monthUpdate = {
+                ...month,
+                invoices: [...month.invoices, ...newInvoices],
+                };
+
+                newInvoices.forEach((newInvoice) => {
+                if (type === "Ingreso") {
+                    monthUpdate.totalIncome += newInvoice.subtotal;
+                    monthUpdate.ivaTrasladado += newInvoice.iva;
+                    monthUpdate.isrRetenido += newInvoice.isrRetained;
+                    monthUpdate.ivaRetenido += newInvoice.ivaRetained;
+                } else {
+                    monthUpdate.totalDeductions += newInvoice.subtotal;
+                    monthUpdate.ivaAcreditable += newInvoice.iva;
+                }
+                });
+
+                return monthUpdate;
+            }
+            return month;
+        });
+        updateFiscalData(updatedFiscalData);
+    }
+    
+    setIsLoading(false);
+    setSelectedFiles(prev => ({...prev, [fileType]: []}));
+    
+    toast({
+        title: "Procesamiento completado",
+        description: `${successfulCount} facturas procesadas, ${errorCount} errores.`,
+    });
   };
 
   const incomeInvoices = allInvoices.filter(
@@ -128,63 +217,71 @@ export default function AnalisisXmlPage() {
     (invoice) => invoice.type === "Gasto"
   );
 
+  const renderFileUploadCard = (type: "Ingreso" | "Gasto") => {
+    const fileType = type === 'Ingreso' ? 'income' : 'expense';
+    const files = selectedFiles[fileType];
+    const fileInputRef = type === 'Ingreso' ? incomeFileInputRef : expenseFileInputRef;
+
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Cargar XML de {type}s</CardTitle>
+          <CardDescription>
+            Selecciona tus facturas de {type.toLowerCase()}s.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Button onClick={() => fileInputRef.current?.click()} variant="outline" className="w-full">
+            <FileUp className="mr-2 h-4 w-4" /> Seleccionar Archivos XML
+          </Button>
+          {files.length > 0 && (
+            <div className="space-y-2">
+                <p className="text-sm font-medium">Archivos seleccionados:</p>
+                <div className="max-h-32 overflow-y-auto rounded-md border p-2 space-y-1">
+                    {files.map(file => (
+                        <div key={file.name} className="flex items-center justify-between text-sm p-1 bg-muted/50 rounded">
+                            <span className="truncate pr-2">{file.name}</span>
+                            <Badge variant="secondary">{(file.size / 1024).toFixed(1)} KB</Badge>
+                        </div>
+                    ))}
+                </div>
+            </div>
+          )}
+          <Button onClick={() => handleExtractInfo(type)} disabled={files.length === 0 || isLoading} className="w-full">
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+            Extraer Información
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div>
       <input
         type="file"
         multiple
-        ref={fileInputRef}
-        onChange={handleFileChange}
+        ref={incomeFileInputRef}
+        onChange={(e) => handleFileChange(e, "Ingreso")}
+        className="hidden"
+        accept=".xml"
+      />
+      <input
+        type="file"
+        multiple
+        ref={expenseFileInputRef}
+        onChange={(e) => handleFileChange(e, "Gasto")}
         className="hidden"
         accept=".xml"
       />
       <PageHeader
         title="Análisis de XML (CFDI)"
-        description="Sube tus facturas en formato XML para extraer y clasificar la información automáticamente."
+        description="Selecciona tus facturas y extráe la información real para clasificarla automáticamente."
       />
       <div className="space-y-8">
         <div className="grid gap-8 md:grid-cols-2">
-          {/* Income XML Upload */}
-          <Card className="text-center">
-            <CardHeader>
-              <CardTitle>Cargar XML de Ingresos</CardTitle>
-              <CardDescription>
-                Arrastra tus facturas de ingresos (emitidas).
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex justify-center items-center flex-col gap-4 border-2 border-dashed border-muted rounded-lg p-12">
-                <UploadCloud className="h-12 w-12 text-muted-foreground" />
-                <p className="text-muted-foreground">
-                  Soporta múltiples archivos a la vez.
-                </p>
-                <Button onClick={() => handleUploadClick("Ingreso")}>
-                  <FileUp className="mr-2 h-4 w-4" /> Seleccionar Archivos
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Expense XML Upload */}
-          <Card className="text-center">
-            <CardHeader>
-              <CardTitle>Cargar XML de Egresos</CardTitle>
-              <CardDescription>
-                Arrastra tus facturas de egresos (recibidas).
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex justify-center items-center flex-col gap-4 border-2 border-dashed border-muted rounded-lg p-12">
-                <UploadCloud className="h-12 w-12 text-muted-foreground" />
-                <p className="text-muted-foreground">
-                  Soporta múltiples archivos a la vez.
-                </p>
-                <Button onClick={() => handleUploadClick("Gasto")}>
-                  <FileUp className="mr-2 h-4 w-4" /> Seleccionar Archivos
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          {renderFileUploadCard("Ingreso")}
+          {renderFileUploadCard("Gasto")}
         </div>
 
         <Card>
@@ -213,6 +310,7 @@ export default function AnalisisXmlPage() {
                       <TableRow>
                         <TableHead>Fecha</TableHead>
                         <TableHead>RFC Emisor</TableHead>
+                        <TableHead>Concepto</TableHead>
                         <TableHead>Subtotal</TableHead>
                         <TableHead>IVA Tras.</TableHead>
                         <TableHead>ISR Ret.</TableHead>
@@ -227,6 +325,7 @@ export default function AnalisisXmlPage() {
                           <TableCell className="font-mono text-xs">
                             {invoice.emitterRfc}
                           </TableCell>
+                          <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
                           <TableCell>
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
@@ -253,13 +352,12 @@ export default function AnalisisXmlPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>RFC Emisor</TableHead>
-                        <TableHead>Subtotal</TableHead>
-                        <TableHead>IVA Tras.</TableHead>
-                        <TableHead>ISR Ret.</TableHead>
-                        <TableHead>IVA Ret.</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
+                          <TableHead>Fecha</TableHead>
+                          <TableHead>RFC Emisor</TableHead>
+                          <TableHead>Concepto</TableHead>
+                          <TableHead>Subtotal</TableHead>
+                          <TableHead>IVA Acreditable</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -269,17 +367,12 @@ export default function AnalisisXmlPage() {
                           <TableCell className="font-mono text-xs">
                             {invoice.emitterRfc}
                           </TableCell>
+                          <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
                           <TableCell>
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
                           <TableCell>
                             ${(invoice.iva || 0).toFixed(2)}
-                          </TableCell>
-                          <TableCell>
-                            ${(invoice.isrRetained || 0).toFixed(2)}
-                          </TableCell>
-                          <TableCell>
-                            ${(invoice.ivaRetained || 0).toFixed(2)}
                           </TableCell>
                           <TableCell className="text-right font-medium">
                             ${(invoice.total || 0).toFixed(2)}
@@ -297,5 +390,3 @@ export default function AnalisisXmlPage() {
     </div>
   );
 }
-
-    
