@@ -48,7 +48,6 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
 
         const emisor = xmlDoc.getElementsByTagName("cfdi:Emisor")[0];
         const receptor = xmlDoc.getElementsByTagName("cfdi:Receptor")[0];
-        const impuestos = xmlDoc.getElementsByTagName("cfdi:Impuestos")[0];
         
         const getAttribute = (element: Element | undefined, attribute: string): string => {
             return element?.getAttribute(attribute) || '';
@@ -69,10 +68,15 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
         let isrRetenido = 0;
         let ivaRetenido = 0;
 
-        if (impuestos) {
-            const trasladosNodes = impuestos.getElementsByTagName("cfdi:Traslado");
-            for (let i = 0; i < trasladosNodes.length; i++) {
-                const traslado = trasladosNodes[i];
+        const conceptosNodes = xmlDoc.getElementsByTagName("cfdi:Concepto");
+        for (let i = 0; i < conceptosNodes.length; i++) {
+            const concepto = conceptosNodes[i];
+            const impuestosEnConcepto = concepto.getElementsByTagName("cfdi:Impuestos")[0];
+            if (!impuestosEnConcepto) continue;
+
+            const trasladosNodes = impuestosEnConcepto.getElementsByTagName("cfdi:Traslado");
+            for (let j = 0; j < trasladosNodes.length; j++) {
+                const traslado = trasladosNodes[j];
                 const importe = getNumericAttribute(traslado, "Importe");
                 const impuesto = getAttribute(traslado, "Impuesto");
                 if (impuesto === "002") { // IVA
@@ -82,9 +86,9 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
                 }
             }
 
-            const retencionesNodes = impuestos.getElementsByTagName("cfdi:Retencion");
-            for (let i = 0; i < retencionesNodes.length; i++) {
-                const retencion = retencionesNodes[i];
+            const retencionesNodes = impuestosEnConcepto.getElementsByTagName("cfdi:Retencion");
+            for (let k = 0; k < retencionesNodes.length; k++) {
+                const retencion = retencionesNodes[k];
                 const importe = getNumericAttribute(retencion, "Importe");
                 const impuesto = getAttribute(retencion, "Impuesto");
                 if (impuesto === "001") { // ISR
@@ -95,8 +99,10 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
             }
         }
         
-        const conceptos = xmlDoc.getElementsByTagName("cfdi:Concepto");
-        const concept = getAttribute(conceptos[0], 'Descripcion') || 'Sin descripción';
+        const allConcepts = Array.from(conceptosNodes).map(
+            node => getAttribute(node, 'Descripcion')
+        ).filter(Boolean);
+        const concept = allConcepts.join(' / ') || 'Sin descripción';
         
         const parsedInvoice: Omit<Invoice, 'id' | 'type'> = {
             emitterRfc: getAttribute(emisor, "Rfc"),
