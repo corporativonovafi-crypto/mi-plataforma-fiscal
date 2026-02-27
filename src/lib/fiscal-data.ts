@@ -17,15 +17,20 @@ export interface MonthlyData {
 export interface Invoice {
   id: string;
   emitterRfc: string;
+  emitterName: string;
   receiverRfc: string;
   date: string; // "YYYY-MM-DD"
   subtotal: number;
+  discount: number;
   iva: number;
+  ieps: number;
   isrRetained: number;
   ivaRetained: number;
   total: number;
   type: "Ingreso" | "Gasto";
   concept: string;
+  invoiceType: string;
+  paymentMethod: string;
 }
 
 export interface SaldoFavor {

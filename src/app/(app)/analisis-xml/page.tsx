@@ -54,10 +54,18 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
             return element?.getAttribute(attribute) || '';
         }
 
-        let subtotal = parseFloat(getAttribute(comprobante, "SubTotal"));
-        let total = parseFloat(getAttribute(comprobante, "Total"));
+        const getNumericAttribute = (element: Element | undefined, attribute: string): number => {
+            return parseFloat(element?.getAttribute(attribute) || '0');
+        }
+
+        const subtotal = getNumericAttribute(comprobante, "SubTotal");
+        const total = getNumericAttribute(comprobante, "Total");
+        const discount = getNumericAttribute(comprobante, "Descuento");
+        const invoiceType = getAttribute(comprobante, "TipoDeComprobante");
+        const paymentMethod = getAttribute(comprobante, "MetodoPago");
         
         let ivaTrasladado = 0;
+        let iepsTrasladado = 0;
         let isrRetenido = 0;
         let ivaRetenido = 0;
 
@@ -65,18 +73,23 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
             const trasladosNodes = impuestos.getElementsByTagName("cfdi:Traslado");
             for (let i = 0; i < trasladosNodes.length; i++) {
                 const traslado = trasladosNodes[i];
-                if (traslado.getAttribute("Impuesto") === "002") { // IVA
-                    ivaTrasladado += parseFloat(getAttribute(traslado, "Importe") || "0");
+                const importe = getNumericAttribute(traslado, "Importe");
+                const impuesto = getAttribute(traslado, "Impuesto");
+                if (impuesto === "002") { // IVA
+                    ivaTrasladado += importe;
+                } else if (impuesto === "003") { // IEPS
+                    iepsTrasladado += importe;
                 }
             }
 
             const retencionesNodes = impuestos.getElementsByTagName("cfdi:Retencion");
             for (let i = 0; i < retencionesNodes.length; i++) {
                 const retencion = retencionesNodes[i];
-                const importe = parseFloat(getAttribute(retencion, "Importe") || "0");
-                if (getAttribute(retencion, "Impuesto") === "001") { // ISR
+                const importe = getNumericAttribute(retencion, "Importe");
+                const impuesto = getAttribute(retencion, "Impuesto");
+                if (impuesto === "001") { // ISR
                     isrRetenido += importe;
-                } else if (getAttribute(retencion, "Impuesto") === "002") { // IVA Retenido
+                } else if (impuesto === "002") { // IVA Retenido
                     ivaRetenido += importe;
                 }
             }
@@ -85,21 +98,27 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
         const conceptos = xmlDoc.getElementsByTagName("cfdi:Concepto");
         const concept = getAttribute(conceptos[0], 'Descripcion') || 'Sin descripción';
         
-        const parsedInvoice = {
+        const parsedInvoice: Omit<Invoice, 'id' | 'type'> = {
             emitterRfc: getAttribute(emisor, "Rfc"),
+            emitterName: getAttribute(emisor, "Nombre"),
             receiverRfc: getAttribute(receptor, "Rfc"),
             date: getAttribute(comprobante, "Fecha").split("T")[0],
             subtotal: subtotal,
+            discount: discount,
             iva: ivaTrasladado,
+            ieps: iepsTrasladado,
             isrRetained: isrRetenido,
             ivaRetained: ivaRetenido,
             total: total,
             concept: concept,
+            invoiceType: invoiceType,
+            paymentMethod: paymentMethod,
         };
 
         return parsedInvoice;
 
     } catch (e) {
+        console.error("Error parsing CFDI:", e);
         return { error: "Ocurrió un error inesperado al procesar el archivo." };
     }
 };
@@ -239,6 +258,16 @@ export default function AnalisisXmlPage() {
         description: `${successfulCount} facturas procesadas, ${errorCount} errores.`,
     });
   };
+  
+  const calculateDifference = (invoice: Invoice) => {
+    const calculatedTotal = invoice.subtotal -
+      (invoice.discount || 0) +
+      (invoice.iva || 0) +
+      (invoice.ieps || 0) -
+      (invoice.isrRetained || 0) -
+      (invoice.ivaRetained || 0);
+    return invoice.total - calculatedTotal;
+  };
 
   const handleDownloadExcel = () => {
     if (allInvoices.length === 0) {
@@ -252,21 +281,33 @@ export default function AnalisisXmlPage() {
 
     const incomeData = allInvoices.filter(inv => inv.type === 'Ingreso').map(inv => ({
         'Fecha': inv.date,
+        'Razón Social Emisor': inv.emitterName,
         'RFC Emisor': inv.emitterRfc,
         'Concepto': inv.concept,
+        'Tipo': inv.invoiceType,
+        'Método Pago': inv.paymentMethod,
         'Subtotal': inv.subtotal,
+        'Descuento': inv.discount,
         'IVA Trasladado': inv.iva,
+        'IEPS': inv.ieps,
         'ISR Retenido': inv.isrRetained,
         'IVA Retenido': inv.ivaRetained,
         'Total': inv.total,
+        'Diferencia': calculateDifference(inv),
     }));
     const expenseData = allInvoices.filter(inv => inv.type === 'Gasto').map(inv => ({
         'Fecha': inv.date,
+        'Razón Social Emisor': inv.emitterName,
         'RFC Emisor': inv.emitterRfc,
         'Concepto': inv.concept,
+        'Tipo': inv.invoiceType,
+        'Método Pago': inv.paymentMethod,
         'Subtotal': inv.subtotal,
+        'Descuento': inv.discount,
         'IVA Acreditable': inv.iva,
+        'IEPS': inv.ieps,
         'Total': inv.total,
+        'Diferencia': calculateDifference(inv),
     }));
 
     const incomeSheet = XLSX.utils.json_to_sheet(incomeData);
@@ -382,37 +423,55 @@ export default function AnalisisXmlPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Fecha</TableHead>
+                        <TableHead>Razón Social Emisor</TableHead>
                         <TableHead>RFC Emisor</TableHead>
                         <TableHead>Concepto</TableHead>
-                        <TableHead>Subtotal</TableHead>
-                        <TableHead>IVA Tras.</TableHead>
-                        <TableHead>ISR Ret.</TableHead>
-                        <TableHead>IVA Ret.</TableHead>
+                        <TableHead>Tipo</TableHead>
+                        <TableHead>Método Pago</TableHead>
+                        <TableHead className="text-right">Subtotal</TableHead>
+                        <TableHead className="text-right">Descuento</TableHead>
+                        <TableHead className="text-right">IVA Tras.</TableHead>
+                        <TableHead className="text-right">IEPS</TableHead>
+                        <TableHead className="text-right">ISR Ret.</TableHead>
+                        <TableHead className="text-right">IVA Ret.</TableHead>
                         <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="text-right">Diferencia</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {incomeInvoices.map((invoice, index) => (
                         <TableRow key={index}>
                           <TableCell>{invoice.date}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{invoice.emitterName}</TableCell>
                           <TableCell className="font-mono text-xs">
                             {invoice.emitterRfc}
                           </TableCell>
                           <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
-                          <TableCell>
+                          <TableCell>{invoice.invoiceType}</TableCell>
+                          <TableCell>{invoice.paymentMethod}</TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
-                          <TableCell>
+                           <TableCell className="text-right">
+                            ${(invoice.discount || 0).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.iva || 0).toFixed(2)}
                           </TableCell>
-                          <TableCell>
+                           <TableCell className="text-right">
+                            ${(invoice.ieps || 0).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.isrRetained || 0).toFixed(2)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.ivaRetained || 0).toFixed(2)}
                           </TableCell>
                           <TableCell className="text-right font-medium">
                             ${(invoice.total || 0).toFixed(2)}
+                          </TableCell>
+                           <TableCell className="text-right font-mono text-xs">
+                            ${calculateDifference(invoice).toFixed(2)}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -426,29 +485,47 @@ export default function AnalisisXmlPage() {
                     <TableHeader>
                       <TableRow>
                           <TableHead>Fecha</TableHead>
+                          <TableHead>Razón Social Emisor</TableHead>
                           <TableHead>RFC Emisor</TableHead>
                           <TableHead>Concepto</TableHead>
-                          <TableHead>Subtotal</TableHead>
-                          <TableHead>IVA Acreditable</TableHead>
+                           <TableHead>Tipo</TableHead>
+                          <TableHead>Método Pago</TableHead>
+                          <TableHead className="text-right">Subtotal</TableHead>
+                           <TableHead className="text-right">Descuento</TableHead>
+                          <TableHead className="text-right">IVA Acreditable</TableHead>
+                          <TableHead className="text-right">IEPS</TableHead>
                           <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Diferencia</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {expenseInvoices.map((invoice, index) => (
                         <TableRow key={index}>
                           <TableCell>{invoice.date}</TableCell>
+                           <TableCell className="max-w-[150px] truncate">{invoice.emitterName}</TableCell>
                           <TableCell className="font-mono text-xs">
                             {invoice.emitterRfc}
                           </TableCell>
                           <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
-                          <TableCell>
+                           <TableCell>{invoice.invoiceType}</TableCell>
+                          <TableCell>{invoice.paymentMethod}</TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="text-right">
+                            ${(invoice.discount || 0).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right">
                             ${(invoice.iva || 0).toFixed(2)}
+                          </TableCell>
+                           <TableCell className="text-right">
+                            ${(invoice.ieps || 0).toFixed(2)}
                           </TableCell>
                           <TableCell className="text-right font-medium">
                             ${(invoice.total || 0).toFixed(2)}
+                          </TableCell>
+                           <TableCell className="text-right font-mono text-xs">
+                            ${calculateDifference(invoice).toFixed(2)}
                           </TableCell>
                         </TableRow>
                       ))}
