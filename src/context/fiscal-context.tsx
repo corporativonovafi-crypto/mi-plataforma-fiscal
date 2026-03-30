@@ -33,13 +33,13 @@ const FiscalContext = createContext<FiscalContextType | undefined>(undefined);
 
 // RESICO
 function getResicoIsrRate(monthlyIncome: number): number {
-    if (monthlyIncome <= 25000) return 0.01;
-    if (monthlyIncome <= 50000) return 0.011;
-    if (monthlyIncome <= 83333.33) return 0.015;
-    if (monthlyIncome <= 208333.33) return 0.02;
-    // Max income for RESICO is 3.5M annually. This is a monthly cap approximation.
-    if (monthlyIncome <= 291666.67) return 0.025; 
-    return 0.025;
+    // Rates based on the monthly income table for RESICO.
+    if (monthlyIncome <= 25000) return 0.01; // 1.0%
+    if (monthlyIncome <= 50000) return 0.011; // 1.1%
+    if (monthlyIncome <= 83333) return 0.015; // 1.5%
+    if (monthlyIncome <= 208333) return 0.02; // 2.0%
+    if (monthlyIncome <= 291666) return 0.025; // 2.5%
+    return 0.025; // Max rate for RESICO
 }
 
 // Régimen General de Actividad Empresarial
