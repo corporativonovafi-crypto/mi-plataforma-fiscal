@@ -29,16 +29,23 @@ import {
 import { Download } from "lucide-react";
 import { type MonthlyData } from "@/lib/fiscal-data";
 import { Input } from "@/components/ui/input";
-import { useFiscalData } from "@/context/fiscal-context";
+import { useFiscalData, fiscalRegimes } from "@/context/fiscal-context";
 
 export default function PapelesTrabajoPage() {
-  const { fiscalData, updateFiscalData, fiscalDataYears, getFiscalDataForYear } = useFiscalData();
-  
+  const {
+    fiscalData,
+    updateFiscalData,
+    fiscalDataYears,
+    getFiscalDataForYear,
+    updateRegimeForYear,
+  } = useFiscalData();
+
   const [selectedYear, setSelectedYear] = useState(
     fiscalDataYears[0]?.value || new Date().getFullYear().toString()
   );
 
   const annualData = getFiscalDataForYear(selectedYear);
+  const currentRegime = annualData[0]?.regime || fiscalRegimes[0];
 
   const handleDataChange = (
     rowIndex: number,
@@ -47,16 +54,20 @@ export default function PapelesTrabajoPage() {
   ) => {
     const periodToUpdate = annualData[rowIndex].period;
 
-    const newFiscalData = fiscalData.map(month => {
-        if (month.period === periodToUpdate) {
-            return {
-                ...month,
-                [columnKey]: parseFloat(value) || 0
-            };
-        }
-        return month;
+    const newFiscalData = fiscalData.map((month) => {
+      if (month.period === periodToUpdate) {
+        return {
+          ...month,
+          [columnKey]: parseFloat(value) || 0,
+        };
+      }
+      return month;
     });
     updateFiscalData(newFiscalData);
+  };
+
+  const handleRegimeChange = (newRegime: string) => {
+    updateRegimeForYear(selectedYear, newRegime);
   };
 
   const totals = (annualData || []).reduce(
@@ -90,19 +101,33 @@ export default function PapelesTrabajoPage() {
           title="Papeles de Trabajo Anuales"
           description="Resumen anual de tu actividad fiscal, desglosado por mes. Los datos son editables."
         />
-        <div className="flex items-center gap-4 mb-6 md:mb-0">
-          <Select value={selectedYear} onValueChange={setSelectedYear}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Seleccionar año" />
-            </SelectTrigger>
-            <SelectContent>
-              {fiscalDataYears.map((year) => (
-                <SelectItem key={year.value} value={year.value}>
-                  {year.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mb-6 md:mb-0">
+          <div className="flex items-center gap-4">
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger className="w-[120px]">
+                <SelectValue placeholder="Año" />
+              </SelectTrigger>
+              <SelectContent>
+                {fiscalDataYears.map((year) => (
+                  <SelectItem key={year.value} value={year.value}>
+                    {year.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={currentRegime} onValueChange={handleRegimeChange}>
+              <SelectTrigger className="w-full md:w-[280px]">
+                <SelectValue placeholder="Seleccionar régimen" />
+              </SelectTrigger>
+              <SelectContent>
+                {fiscalRegimes.map((regime) => (
+                  <SelectItem key={regime} value={regime}>
+                    {regime}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Button>
             <Download className="mr-2 h-4 w-4" />
             Descargar Excel
@@ -114,7 +139,8 @@ export default function PapelesTrabajoPage() {
         <CardHeader>
           <CardTitle>Resumen Anual ({selectedYear})</CardTitle>
           <CardDescription>
-            Cifras mensuales de tu actividad fiscal. El régimen para este periodo es {annualData[0]?.regime || 'No definido'}.
+            Cifras mensuales de tu actividad fiscal. El régimen para este
+            periodo es {currentRegime}.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -136,12 +162,16 @@ export default function PapelesTrabajoPage() {
               <TableBody>
                 {(annualData || []).map((data, index) => (
                   <TableRow key={index}>
-                    <TableCell className="font-medium">{data.periodLabel.replace(` ${selectedYear}`, '')}</TableCell>
+                    <TableCell className="font-medium">
+                      {data.periodLabel.replace(` ${selectedYear}`, "")}
+                    </TableCell>
                     <TableCell>
                       <Input
                         type="number"
                         value={data.totalIncome}
-                        onChange={(e) => handleDataChange(index, "totalIncome", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(index, "totalIncome", e.target.value)
+                        }
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
@@ -149,15 +179,31 @@ export default function PapelesTrabajoPage() {
                       <Input
                         type="number"
                         value={data.totalDeductions}
-                        onChange={(e) => handleDataChange(index, "totalDeductions", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(
+                            index,
+                            "totalDeductions",
+                            e.target.value
+                          )
+                        }
                         className="h-8 w-28 text-right"
+                        disabled={
+                          currentRegime === "RESICO" ||
+                          currentRegime === "Plataformas Digitales"
+                        }
                       />
                     </TableCell>
                     <TableCell>
                       <Input
                         type="number"
                         value={data.ivaTrasladado}
-                        onChange={(e) => handleDataChange(index, "ivaTrasladado", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(
+                            index,
+                            "ivaTrasladado",
+                            e.target.value
+                          )
+                        }
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
@@ -165,7 +211,13 @@ export default function PapelesTrabajoPage() {
                       <Input
                         type="number"
                         value={data.ivaAcreditable}
-                        onChange={(e) => handleDataChange(index, "ivaAcreditable", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(
+                            index,
+                            "ivaAcreditable",
+                            e.target.value
+                          )
+                        }
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
@@ -173,7 +225,13 @@ export default function PapelesTrabajoPage() {
                       <Input
                         type="number"
                         value={data.isrRetenido}
-                        onChange={(e) => handleDataChange(index, "isrRetenido", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(
+                            index,
+                            "isrRetenido",
+                            e.target.value
+                          )
+                        }
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
@@ -181,11 +239,13 @@ export default function PapelesTrabajoPage() {
                       <Input
                         type="number"
                         value={data.ivaRetenido}
-                        onChange={(e) => handleDataChange(index, "ivaRetenido", e.target.value)}
+                        onChange={(e) =>
+                          handleDataChange(index, "ivaRetenido", e.target.value)
+                        }
                         className="h-8 w-28 text-right"
                       />
                     </TableCell>
-                     <TableCell className="text-right">
+                    <TableCell className="text-right">
                       <div className="h-8 w-28 flex items-center justify-end font-medium pr-3">
                         <span>${(data.isrAPagar || 0).toFixed(2)}</span>
                       </div>
@@ -201,14 +261,30 @@ export default function PapelesTrabajoPage() {
               <TableFooter>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
                   <TableHead>Total Anual</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.totalIncome || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.totalDeductions || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.ivaTrasladado || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.ivaAcreditable || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.isrRetenido || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.ivaRetenido || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.isrAPagar || 0).toFixed(2)}</TableHead>
-                  <TableHead className="text-right font-bold">${(totals.ivaAPagar || 0).toFixed(2)}</TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.totalIncome || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.totalDeductions || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.ivaTrasladado || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.ivaAcreditable || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.isrRetenido || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.ivaRetenido || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.isrAPagar || 0).toFixed(2)}
+                  </TableHead>
+                  <TableHead className="text-right font-bold">
+                    ${(totals.ivaAPagar || 0).toFixed(2)}
+                  </TableHead>
                 </TableRow>
               </TableFooter>
             </Table>

@@ -7,6 +7,13 @@ import initialFiscalData, {
   fiscalDataYears as initialFiscalDataYears 
 } from '@/lib/fiscal-data';
 
+// Regime options
+export const fiscalRegimes = [
+    "RESICO",
+    "Régimen General de Actividad Empresarial",
+    "Plataformas Digitales"
+];
+
 interface FiscalContextType {
   fiscalData: MonthlyData[];
   updateFiscalData: (updatedData: MonthlyData[]) => void;
@@ -16,51 +23,95 @@ interface FiscalContextType {
   addSaldoFavor: (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => void;
   updateSaldoFavor: (updatedRecord: SaldoFavor) => void;
   fiscalDataYears: { value: string; label: string; }[];
+  updateRegimeForYear: (year: string, regime: string) => void;
 }
 
 const FiscalContext = createContext<FiscalContextType | undefined>(undefined);
 
+// --- ISR Calculation Helpers ---
+
+// RESICO
 function getResicoIsrRate(monthlyIncome: number): number {
     if (monthlyIncome <= 25000) return 0.01;
     if (monthlyIncome <= 50000) return 0.011;
     if (monthlyIncome <= 83333.33) return 0.015;
     if (monthlyIncome <= 208333.33) return 0.02;
-    // Max income for RESICO is 3.5M annually
-    if (monthlyIncome <= 3500000 / 12) return 0.025;
-    return 0.025; // or handle as out of regime
+    // Max income for RESICO is 3.5M annually. This is a monthly cap approximation.
+    if (monthlyIncome <= 291666.67) return 0.025; 
+    return 0.025;
 }
+
+// Régimen General de Actividad Empresarial
+function getGeneralRegimeIsr(income: number, deductions: number): number {
+    const profit = income - deductions;
+    if (profit <= 0) return 0;
+    // Simplified progressive table based on 2024 monthly values for individuals
+    if (profit <= 833.33) return (profit * 0.0192);
+    if (profit <= 7083.33) return ((profit - 833.33) * 0.0640) + 15.96;
+    if (profit <= 12441.66) return ((profit - 7083.33) * 0.1088) + 415.76;
+    if (profit <= 14466.66) return ((profit - 12441.66) * 0.1600) + 991.61;
+    if (profit <= 17316.66) return ((profit - 14466.66) * 0.1792) + 1315.61;
+    if (profit <= 34916.66) return ((profit - 17316.66) * 0.2136) + 1832.22;
+    if (profit <= 55000.00) return ((profit - 34916.66) * 0.2352) + 5941.13;
+    if (profit <= 105000.00) return ((profit - 55000.00) * 0.3000) + 10661.13;
+    if (profit <= 140000.00) return ((profit - 105000.00) * 0.3200) + 25661.13;
+    if (profit <= 420000.00) return ((profit - 140000.00) * 0.3400) + 36861.13;
+    return ((profit - 420000.00) * 0.3500) + 132061.13;
+}
+
+// Plataformas Digitales
+function getPlatformsIsr(income: number): number {
+    // This is a major simplification. Rates vary by activity and income level.
+    // Using 2.1% as an example rate for services.
+    return income * 0.021;
+}
+
 
 export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
   const [fiscalData, setFiscalData] = useState<MonthlyData[]>(initialFiscalData);
-  // Separate state for saldos a favor
   const [allSaldoFavor, setAllSaldoFavor] = useState<SaldoFavor[]>(initialFiscalData.flatMap(d => d.saldoFavor));
 
   const updateFiscalData = (updatedData: MonthlyData[]) => {
     const recalculatedData = updatedData.map(month => {
-        // Only calculate if regime is RESICO
-        if (month.regime.includes("RESICO")) {
-            const totalIsr = month.totalIncome * getResicoIsrRate(month.totalIncome);
-            const calculatedIsrAPagar = totalIsr - month.isrRetenido;
-            const calculatedIvaAPagar = month.ivaTrasladado - month.ivaAcreditable - month.ivaRetenido;
+        let totalIsr = 0;
 
-            return {
-                ...month,
-                isrAPagar: Math.max(0, calculatedIsrAPagar),
-                ivaAPagar: Math.max(0, calculatedIvaAPagar),
-            };
+        if (month.regime.includes("RESICO")) {
+            totalIsr = getResicoIsrRate(month.totalIncome) * month.totalIncome;
+        } else if (month.regime.includes("Régimen General")) {
+            totalIsr = getGeneralRegimeIsr(month.totalIncome, month.totalDeductions);
+        } else if (month.regime.includes("Plataformas Digitales")) {
+            totalIsr = getPlatformsIsr(month.totalIncome);
         }
-        return month;
+        
+        const calculatedIsrAPagar = totalIsr - month.isrRetenido;
+        const calculatedIvaAPagar = month.ivaTrasladado - month.ivaAcreditable - month.ivaRetenido;
+
+        return {
+            ...month,
+            isrAPagar: Math.max(0, calculatedIsrAPagar),
+            ivaAPagar: Math.max(0, calculatedIvaAPagar),
+        };
     });
     setFiscalData(recalculatedData);
   };
   
+   const updateRegimeForYear = (year: string, regime: string) => {
+    const updatedWithNewRegime = fiscalData.map(month => {
+        if (month.period.startsWith(year)) {
+            return { ...month, regime };
+        }
+        return month;
+    });
+    // Call updateFiscalData to trigger recalculation with the new regime
+    updateFiscalData(updatedWithNewRegime);
+  };
+
   const addSaldoFavor = (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => {
     const recordWithIdAndStatus: SaldoFavor = { 
         ...newRecord, 
         id: new Date().toISOString() + Math.random(),
         status: 'Pendiente' 
     };
-    // Add to the separate saldos state
     setAllSaldoFavor(prev => [...prev, recordWithIdAndStatus]);
   };
 
@@ -79,10 +130,11 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     updateFiscalData,
     getFiscalDataForYear,
     allInvoices,
-    allSaldoFavor, // This now comes from its own state
+    allSaldoFavor,
     addSaldoFavor,
     updateSaldoFavor,
-    fiscalDataYears: initialFiscalDataYears
+    fiscalDataYears: initialFiscalDataYears,
+    updateRegimeForYear,
   };
 
   return (
