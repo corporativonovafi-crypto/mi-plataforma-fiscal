@@ -58,7 +58,7 @@ const generateYearlyData = (year: number): MonthlyData[] => {
         data.push({
             period,
             periodLabel,
-            regime: "RESICO (Simplificado de Confianza)",
+            regime: "RESICO",
             totalIncome: 0,
             totalDeductions: 0,
             ivaTrasladado: 0,

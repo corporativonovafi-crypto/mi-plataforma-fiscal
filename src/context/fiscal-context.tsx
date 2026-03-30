@@ -10,8 +10,9 @@ import initialFiscalData, {
 // Regime options
 export const fiscalRegimes = [
     "RESICO",
-    "Régimen General de Actividad Empresarial",
-    "Plataformas Digitales"
+    "Actividad Empresarial y Profesional (Régimen General)",
+    "Plataformas Digitales (Pagos Provisionales)",
+    "Plataformas Digitales (Pagos Definitivos)"
 ];
 
 interface FiscalContextType {
@@ -77,9 +78,9 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
 
         if (month.regime.includes("RESICO")) {
             totalIsr = getResicoIsrRate(month.totalIncome) * month.totalIncome;
-        } else if (month.regime.includes("Régimen General")) {
+        } else if (month.regime.includes("Régimen General") || month.regime.includes("Pagos Provisionales")) {
             totalIsr = getGeneralRegimeIsr(month.totalIncome, month.totalDeductions);
-        } else if (month.regime.includes("Plataformas Digitales")) {
+        } else if (month.regime.includes("Pagos Definitivos")) {
             totalIsr = getPlatformsIsr(month.totalIncome);
         }
         

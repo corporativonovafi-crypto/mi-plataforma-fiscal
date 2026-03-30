@@ -189,7 +189,7 @@ export default function PapelesTrabajoPage() {
                         className="h-8 w-28 text-right"
                         disabled={
                           currentRegime === "RESICO" ||
-                          currentRegime === "Plataformas Digitales"
+                          currentRegime === "Plataformas Digitales (Pagos Definitivos)"
                         }
                       />
                     </TableCell>
