@@ -34,31 +34,32 @@ const FiscalContext = createContext<FiscalContextType | undefined>(undefined);
 // RESICO
 function getResicoIsrRate(monthlyIncome: number): number {
     // Rates based on the monthly income table for RESICO.
-    if (monthlyIncome <= 25000) return 0.01; // 1.0%
-    if (monthlyIncome <= 50000) return 0.011; // 1.1%
-    if (monthlyIncome <= 83333) return 0.015; // 1.5%
-    if (monthlyIncome <= 208333) return 0.02; // 2.0%
-    if (monthlyIncome <= 291666) return 0.025; // 2.5%
-    return 0.025; // Max rate for RESICO
+    if (monthlyIncome <= 25000) return 0.01;
+    if (monthlyIncome <= 50000) return 0.011;
+    if (monthlyIncome <= 83333) return 0.015;
+    if (monthlyIncome <= 208333) return 0.02;
+    return 0.025;
 }
 
 // Régimen General de Actividad Empresarial
 function getGeneralRegimeIsr(income: number, deductions: number): number {
     const profit = income - deductions;
     if (profit <= 0) return 0;
-    // Simplified progressive table based on 2024 monthly values for individuals
-    if (profit <= 833.33) return (profit * 0.0192);
-    if (profit <= 7083.33) return ((profit - 833.33) * 0.0640) + 15.96;
-    if (profit <= 12441.66) return ((profit - 7083.33) * 0.1088) + 415.76;
-    if (profit <= 14466.66) return ((profit - 12441.66) * 0.1600) + 991.61;
-    if (profit <= 17316.66) return ((profit - 14466.66) * 0.1792) + 1315.61;
-    if (profit <= 34916.66) return ((profit - 17316.66) * 0.2136) + 1832.22;
-    if (profit <= 55000.00) return ((profit - 34916.66) * 0.2352) + 5941.13;
-    if (profit <= 105000.00) return ((profit - 55000.00) * 0.3000) + 10661.13;
-    if (profit <= 140000.00) return ((profit - 105000.00) * 0.3200) + 25661.13;
-    if (profit <= 420000.00) return ((profit - 140000.00) * 0.3400) + 36861.13;
-    return ((profit - 420000.00) * 0.3500) + 132061.13;
+    
+    // Updated progressive table based on user-provided 2026 monthly values
+    if (profit <= 844.59) return (profit - 0.01) * 0.0192;
+    if (profit <= 7168.51) return ((profit - 844.60) * 0.0640) + 16.22;
+    if (profit <= 12598.02) return ((profit - 7168.52) * 0.1088) + 420.95;
+    if (profit <= 14644.64) return ((profit - 12598.03) * 0.1600) + 1011.85;
+    if (profit <= 17533.64) return ((profit - 14644.65) * 0.1792) + 1338.31;
+    if (profit <= 35362.83) return ((profit - 17533.65) * 0.2136) + 1856.32;
+    if (profit <= 55736.68) return ((profit - 35362.84) * 0.2352) + 5662.66;
+    if (profit <= 106314.90) return ((profit - 55736.69) * 0.3000) + 10454.43;
+    if (profit <= 141753.20) return ((profit - 106314.91) * 0.3200) + 25627.90;
+    if (profit <= 425259.60) return ((profit - 141753.21) * 0.3400) + 36968.16;
+    return ((profit - 425259.61) * 0.3500) + 133360.33;
 }
+
 
 // Plataformas Digitales
 function getPlatformsIsr(income: number): number {
