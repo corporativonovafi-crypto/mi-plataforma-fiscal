@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, ReactNode } from 'react';
 import initialFiscalData, { 
   type MonthlyData,
   type SaldoFavor,
+  type SaldoFavorApplication,
   fiscalDataYears as initialFiscalDataYears 
 } from '@/lib/fiscal-data';
 
@@ -21,8 +22,9 @@ interface FiscalContextType {
   getFiscalDataForYear: (year: string) => MonthlyData[];
   allInvoices: any[]; // Invoice type
   allSaldoFavor: SaldoFavor[];
-  addSaldoFavor: (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => void;
+  addSaldoFavor: (newRecord: Omit<SaldoFavor, 'id' | 'status' | 'remainingAmount' | 'applications'>) => void;
   updateSaldoFavor: (updatedRecord: SaldoFavor) => void;
+  applyToSaldoFavor: (saldoFavorId: string, period: string, amount: number) => void;
   fiscalDataYears: { value: string; label: string; }[];
   updateRegimeForYear: (year: string, regime: string) => void;
 }
@@ -108,17 +110,48 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     updateFiscalData(updatedWithNewRegime);
   };
 
-  const addSaldoFavor = (newRecord: Omit<SaldoFavor, 'id' | 'status'>) => {
-    const recordWithIdAndStatus: SaldoFavor = { 
+  const addSaldoFavor = (newRecord: Omit<SaldoFavor, 'id' | 'status' | 'remainingAmount' | 'applications'>) => {
+    const recordWithDefaults: SaldoFavor = { 
         ...newRecord, 
         id: new Date().toISOString() + Math.random(),
-        status: 'Pendiente' 
+        status: 'Pendiente',
+        remainingAmount: newRecord.originalAmount,
+        applications: [],
     };
-    setAllSaldoFavor(prev => [...prev, recordWithIdAndStatus]);
+    setAllSaldoFavor(prev => [...prev, recordWithDefaults]);
   };
 
   const updateSaldoFavor = (updatedRecord: SaldoFavor) => {
     setAllSaldoFavor(prev => prev.map(item => item.id === updatedRecord.id ? updatedRecord : item));
+  };
+  
+  const applyToSaldoFavor = (saldoFavorId: string, period: string, amount: number) => {
+    setAllSaldoFavor(prev => prev.map(item => {
+        if (item.id === saldoFavorId) {
+            if (amount > item.remainingAmount) return item; // Safeguard
+
+            const newRemainingAmount = item.remainingAmount - amount;
+
+            const newApplication: SaldoFavorApplication = {
+                id: new Date().toISOString() + Math.random(),
+                period,
+                amount,
+            };
+
+            let newStatus: SaldoFavor['status'] = 'Parcialmente Aplicado';
+            if (newRemainingAmount <= 0.001) { // Floating point safety
+                newStatus = 'Recuperado';
+            }
+
+            return {
+                ...item,
+                remainingAmount: newRemainingAmount,
+                applications: [...item.applications, newApplication],
+                status: newStatus,
+            };
+        }
+        return item;
+    }));
   };
 
   const getFiscalDataForYear = (year: string) => {
@@ -137,6 +170,7 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     updateSaldoFavor,
     fiscalDataYears: initialFiscalDataYears,
     updateRegimeForYear,
+    applyToSaldoFavor,
   };
 
   return (

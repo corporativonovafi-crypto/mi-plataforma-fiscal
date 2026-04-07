@@ -33,14 +33,23 @@ export interface Invoice {
   paymentMethod: string;
 }
 
+export interface SaldoFavorApplication {
+  id: string;
+  period: string; // e.g., "2025-07"
+  amount: number;
+}
+
 export interface SaldoFavor {
     id: string;
     filingDate: string;
     declarationNumber: string;
-    period: string; // The period of the balance, e.g., "2025-05"
+    period: string; // The period the credit was generated, e.g., "2025-05"
     originalAmount: number;
-    status: "Pendiente" | "Recuperado";
+    remainingAmount: number;
+    status: "Pendiente" | "Parcialmente Aplicado" | "Recuperado";
+    applications: SaldoFavorApplication[];
 }
+
 
 const monthLabels: { [key: string]: string } = {
     '01': 'Enero', '02': 'Febrero', '03': 'Marzo', '04': 'Abril', 
