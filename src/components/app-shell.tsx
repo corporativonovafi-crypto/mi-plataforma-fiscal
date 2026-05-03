@@ -25,6 +25,7 @@ import {
   Briefcase,
   User,
   Settings,
+  Send,
 } from "lucide-react";
 import { UserNav } from "./user-nav";
 import { Button } from "./ui/button";
@@ -35,6 +36,12 @@ const navItems = [
     label: "Análisis de XML",
     icon: FileText,
     tooltip: "Análisis de XML",
+  },
+  {
+    href: "/emision-facturas",
+    label: "Emisión de Facturas",
+    icon: Send,
+    tooltip: "Emisión de Facturas",
   },
   {
     href: "/papeles-trabajo",

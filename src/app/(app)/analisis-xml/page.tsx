@@ -23,9 +23,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { FileUp, FileText, Download, Loader2, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FileUp, FileText, Download, Loader2, Trash2, CloudDownload, CheckCircle2, File } from "lucide-react";
 import { useFiscalData } from "@/context/fiscal-context";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useExpediente } from "@/context/expediente-context";
+import { useRef, useState, type ChangeEvent, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { type Invoice } from "@/lib/fiscal-data";
 import { Badge } from "@/components/ui/badge";
@@ -132,6 +137,7 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
 
 export default function AnalisisXmlPage() {
   const { allInvoices, fiscalData, updateFiscalData } = useFiscalData();
+  const { addDocument } = useExpediente();
   const { toast } = useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -139,6 +145,107 @@ export default function AnalisisXmlPage() {
   
   const [selectedFiles, setSelectedFiles] = useState<{ income: File[], expense: File[] }>({ income: [], expense: [] });
   const [isLoading, setIsLoading] = useState(false);
+
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [syncPhase, setSyncPhase] = useState<"idle" | "connecting" | "downloading" | "success">("idle");
+  const [rfc, setRfc] = useState("");
+  const [ciec, setCiec] = useState("");
+  const [syncPeriod, setSyncPeriod] = useState("");
+
+  const handleSimulateSync = async () => {
+    if (!rfc || !ciec || !syncPeriod) {
+        toast({ title: "Faltan datos", description: "Ingresa tu RFC, Contraseña y selecciona el mes.", variant: "destructive" });
+        return;
+    }
+
+    setSyncPhase("connecting");
+    await new Promise(r => setTimeout(r, 2000));
+    setSyncPhase("downloading");
+    await new Promise(r => setTimeout(r, 2500));
+
+    // Generar datos simulados de facturas
+    const newInvoices: Invoice[] = [
+        {
+            id: `sim-${Math.random()}`,
+            emitterRfc: rfc.toUpperCase(),
+            emitterName: "MI EMPRESA SIMULADA SA DE CV",
+            receiverRfc: "CLI123456789",
+            date: `${syncPeriod}-10`,
+            subtotal: 25000,
+            discount: 0,
+            iva: 4000,
+            ieps: 0,
+            isrRetained: 0,
+            ivaRetained: 0,
+            total: 29000,
+            type: "Ingreso",
+            concept: "Servicios profesionales mes actual",
+            invoiceType: "I",
+            paymentMethod: "PUE"
+        },
+        {
+            id: `sim-${Math.random()}`,
+            emitterRfc: "PROV987654321",
+            emitterName: "PROVEEDOR DE INSUMOS SA DE CV",
+            receiverRfc: rfc.toUpperCase(),
+            date: `${syncPeriod}-15`,
+            subtotal: 8000,
+            discount: 0,
+            iva: 1280,
+            ieps: 0,
+            isrRetained: 800,
+            ivaRetained: 533.33,
+            total: 7946.67,
+            type: "Gasto",
+            concept: "Equipo de oficina",
+            invoiceType: "I",
+            paymentMethod: "PUE"
+        }
+    ];
+
+    const updatedFiscalData = fiscalData.map((month) => {
+        if (month.period === syncPeriod) {
+            // Combinar con las facturas ya existentes o reemplazar. Para simulación, reemplazamos temporalmente si no había.
+            const combinedInvoices = [...month.invoices.filter(i => !i.id.startsWith("sim-")), ...newInvoices]; 
+            
+            const monthUpdate = {
+                ...month,
+                invoices: combinedInvoices,
+                totalIncome: 0,
+                totalDeductions: 0,
+                ivaTrasladado: 0,
+                ivaAcreditable: 0,
+                isrRetenido: 0,
+                ivaRetenido: 0,
+            };
+
+            combinedInvoices.forEach((inv) => {
+                if (inv.type === "Ingreso") {
+                    monthUpdate.totalIncome += inv.subtotal;
+                    monthUpdate.ivaTrasladado += inv.iva;
+                    monthUpdate.isrRetenido += inv.isrRetained;
+                    monthUpdate.ivaRetenido += inv.ivaRetained;
+                } else {
+                    monthUpdate.totalDeductions += inv.subtotal;
+                    monthUpdate.ivaAcreditable += inv.iva;
+                }
+            });
+
+            return monthUpdate;
+        }
+        return month;
+    });
+
+    updateFiscalData(updatedFiscalData);
+    generateExcelAndSave(newInvoices, syncPeriod);
+    setSyncPhase("success");
+    toast({ title: "Sincronización Exitosa", description: "Se han descargado tus XML de Ingreso y Gasto desde el SAT." });
+
+    setTimeout(() => {
+        setIsSyncModalOpen(false);
+        setSyncPhase("idle");
+    }, 2000);
+  };
 
   const handleUploadClick = (type: "income" | "expense") => {
     uploadTypeRef.current = type;
@@ -208,16 +315,31 @@ export default function AnalisisXmlPage() {
     await processFiles(selectedFiles.expense, "Gasto");
 
 
-    if (newInvoices.length > 0 || selectedFiles.income.length > 0 || selectedFiles.expense.length > 0) {
-        const today = new Date();
-        let period = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, "0")}`;
+    if (newInvoices.length > 0) {
+        // Encontrar el periodo predominante (el mes que más se repite en las facturas extraídas)
+        const periodCounts: Record<string, number> = {};
+        newInvoices.forEach(inv => {
+            const invPeriod = inv.date.substring(0, 7); // "YYYY-MM"
+            periodCounts[invPeriod] = (periodCounts[invPeriod] || 0) + 1;
+        });
+
+        let predominantPeriod = "";
+        let maxCount = 0;
+        for (const [p, count] of Object.entries(periodCounts)) {
+            if (count > maxCount) {
+                maxCount = count;
+                predominantPeriod = p;
+            }
+        }
+
+        let period = predominantPeriod;
         const periodExists = fiscalData.some((month) => month.period === period);
 
         if (!periodExists) {
             period = fiscalData[0]?.period || "2025-01";
             toast({
-                title: "Periodo actual no encontrado",
-                description: `Añadiendo facturas al periodo por defecto: ${period}.`,
+                title: "Periodo no encontrado en Papeles de Trabajo",
+                description: `Añadiendo facturas al periodo más cercano: ${period}.`,
                 variant: "destructive",
             });
         }
@@ -254,6 +376,7 @@ export default function AnalisisXmlPage() {
             return month;
         });
         updateFiscalData(updatedFiscalData);
+        generateExcelAndSave(newInvoices, period);
     }
     
     setIsLoading(false);
@@ -275,17 +398,10 @@ export default function AnalisisXmlPage() {
     return invoice.total - calculatedTotal;
   };
 
-  const handleDownloadExcel = () => {
-    if (allInvoices.length === 0) {
-      toast({
-        title: "No hay datos para exportar",
-        description: "Primero procesa algunos archivos XML.",
-        variant: "destructive",
-      });
-      return;
-    }
+  const generateExcelAndSave = (invoicesToExport: Invoice[], period: string) => {
+    if (invoicesToExport.length === 0) return;
 
-    const incomeData = allInvoices.filter(inv => inv.type === 'Ingreso').map(inv => ({
+    const incomeData = invoicesToExport.filter(inv => inv.type === 'Ingreso').map(inv => ({
         'Fecha': inv.date,
         'Razón Social Emisor': inv.emitterName,
         'RFC Emisor': inv.emitterRfc,
@@ -301,7 +417,7 @@ export default function AnalisisXmlPage() {
         'Total': inv.total,
         'Diferencia': calculateDifference(inv),
     }));
-    const expenseData = allInvoices.filter(inv => inv.type === 'Gasto').map(inv => ({
+    const expenseData = invoicesToExport.filter(inv => inv.type === 'Gasto').map(inv => ({
         'Fecha': inv.date,
         'Razón Social Emisor': inv.emitterName,
         'RFC Emisor': inv.emitterRfc,
@@ -323,7 +439,22 @@ export default function AnalisisXmlPage() {
     XLSX.utils.book_append_sheet(workbook, incomeSheet, "Ingresos");
     XLSX.utils.book_append_sheet(workbook, expenseSheet, "Egresos");
 
-    XLSX.writeFile(workbook, "Analisis_Fiscal.xlsx");
+    const monthLabel = fiscalData.find(d => d.period === period)?.periodLabel || period;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }).replace(/:/g, '');
+    
+    const fileName = `Extraccion de informacion de ${monthLabel} con fecha ${dateStr.replace(/\//g, '-')} ${timeStr}.xlsx`;
+
+    XLSX.writeFile(workbook, fileName);
+
+    addDocument(period, {
+      name: fileName,
+      type: "Documento Excel",
+      size: "0.15 MB", 
+      date: dateStr,
+      icon: File
+    });
   };
 
   const incomeInvoices = allInvoices.filter(
@@ -332,6 +463,13 @@ export default function AnalisisXmlPage() {
   const expenseInvoices = allInvoices.filter(
     (invoice) => invoice.type === "Gasto"
   );
+
+  const totalIncomeSub = incomeInvoices.reduce((sum, inv) => sum + (inv.subtotal || 0), 0);
+  const totalExpenseSub = expenseInvoices.reduce((sum, inv) => sum + (inv.subtotal || 0), 0);
+  const totalIvaTrasladado = incomeInvoices.reduce((sum, inv) => sum + (inv.iva || 0), 0);
+  const totalIvaAcreditable = expenseInvoices.reduce((sum, inv) => sum + (inv.iva || 0), 0);
+  const totalIsrRetenido = incomeInvoices.reduce((sum, inv) => sum + (inv.isrRetained || 0), 0);
+  const totalIvaRetenido = incomeInvoices.reduce((sum, inv) => sum + (inv.ivaRetained || 0), 0);
 
   const renderFileUploadCard = (type: "Ingreso" | "Gasto") => {
     const fileType = type === 'Ingreso' ? 'income' : 'expense';
@@ -388,6 +526,88 @@ export default function AnalisisXmlPage() {
         description="Selecciona tus facturas y extráe la información real para clasificarla automáticamente."
       />
       <div className="space-y-8">
+        <Card className="border-primary/50 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="text-primary flex items-center gap-2">
+              <CloudDownload className="h-5 w-5" /> 
+              Sincronización Automática con SAT
+            </CardTitle>
+            <CardDescription>
+              Conecta directamente con el portal del SAT metiendo tu RFC y Contraseña (CIEC) para descargar los XML del mes automáticamente.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+             <Dialog open={isSyncModalOpen} onOpenChange={(open) => { setIsSyncModalOpen(open); if(!open) setSyncPhase("idle"); }}>
+                <DialogTrigger asChild>
+                    <Button size="lg" className="w-full md:w-auto">
+                       Sincronizar Facturas ahora
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Autenticación SAT</DialogTitle>
+                        <DialogDescription>
+                            Ingresa tus credenciales del SAT para extraer e interpretar las facturas del periodo.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {syncPhase === "idle" && (
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="rfc">RFC</Label>
+                          <Input id="rfc" placeholder="ABCD123456XYZ" value={rfc} onChange={e => setRfc(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="ciec">Contraseña CIEC</Label>
+                          <Input id="ciec" type="password" placeholder="••••••••" value={ciec} onChange={e => setCiec(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Periodo a Sincronizar</Label>
+                          <Select value={syncPeriod} onValueChange={setSyncPeriod}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecciona el mes" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {fiscalData.filter(d => d.period.startsWith("2024") || d.period.startsWith("2025")).slice(0, 12).map((item) => (
+                                <SelectItem key={item.period} value={item.period}>{item.periodLabel}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
+                    {(syncPhase === "connecting" || syncPhase === "downloading") && (
+                      <div className="flex flex-col items-center justify-center space-y-4 py-8">
+                        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                        <div className="text-center font-medium">
+                           {syncPhase === "connecting" ? "Conectando con el portal del SAT..." : "Descargando y analizando archivos XML..."}
+                        </div>
+                        <p className="text-sm text-muted-foreground">Esto podría tardar unos segundos dependiendo del volumen.</p>
+                      </div>
+                    )}
+                    {syncPhase === "success" && (
+                      <div className="flex flex-col items-center justify-center space-y-4 py-8">
+                        <CheckCircle2 className="h-10 w-10 text-green-500" />
+                        <div className="text-center font-medium text-lg">
+                           ¡Facturas descargadas con éxito!
+                        </div>
+                      </div>
+                    )}
+                    <DialogFooter>
+                        {syncPhase === "idle" && (
+                           <Button type="button" onClick={handleSimulateSync} className="w-full">Conectar y Sincronizar</Button>
+                        )}
+                    </DialogFooter>
+                </DialogContent>
+             </Dialog>
+          </CardContent>
+        </Card>
+
+        <div className="flex items-center gap-4 py-2">
+            <div className="h-px bg-border flex-1" />
+            <span className="text-sm text-muted-foreground font-medium uppercase text-xs">O Subir archivos manualmente</span>
+            <div className="h-px bg-border flex-1" />
+        </div>
+
         <div className="grid gap-8 md:grid-cols-2">
           {renderFileUploadCard("Ingreso")}
           {renderFileUploadCard("Gasto")}
@@ -412,10 +632,6 @@ export default function AnalisisXmlPage() {
                 Resultado del análisis de tus ingresos y egresos.
               </CardDescription>
             </div>
-            <Button variant="outline" className="shrink-0" onClick={handleDownloadExcel}>
-              <Download className="mr-2 h-4 w-4" />
-              Descargar Excel
-            </Button>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="ingresos">

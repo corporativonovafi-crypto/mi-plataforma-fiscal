@@ -65,13 +65,13 @@ export default function MisServiciosPage() {
                 <div className="font-semibold text-lg">Eliezer Doño Andrade</div>
               </div>
               <a
-                href="https://wa.me/523329282271"
+                href="https://wa.me/523325492416"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 hover:text-primary transition-colors"
               >
                 <Phone className="h-4 w-4 text-muted-foreground" />
-                <span>33 2928 2271</span>
+                <span>33 2549 2416</span>
               </a>
               <a
                 href="mailto:corporativonovafi@gmail.com"

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { PlusCircle, Pencil, FilePlus2 } from "lucide-react";
+import { PlusCircle, Pencil, Trash2, ClipboardList } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -33,6 +33,22 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Form,
   FormControl,
   FormField,
@@ -42,7 +58,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useFiscalData } from "@/context/fiscal-context";
-import { type SaldoFavor } from "@/lib/fiscal-data";
+import { type SaldoFavor, type SaldoFavorApplication } from "@/lib/fiscal-data";
 import { useToast } from "@/hooks/use-toast";
 
 const saldoFavorSchema = z.object({
@@ -56,7 +72,6 @@ const saldoFavorSchema = z.object({
     .positive({ message: "El monto debe ser un número positivo." }),
 });
 
-// New schema for application
 const applySaldoSchema = z.object({
   periodoAplicacion: z.string().min(1, "El periodo es requerido."),
   montoAplicar: z.coerce
@@ -68,17 +83,24 @@ type SaldoFavorFormValues = z.infer<typeof saldoFavorSchema>;
 type ApplySaldoFormValues = z.infer<typeof applySaldoSchema>;
 
 export default function ImpuestosFavorPage() {
-  const { allSaldoFavor, addSaldoFavor, updateSaldoFavor, applyToSaldoFavor } =
-    useFiscalData();
+  const {
+    allSaldoFavor,
+    addSaldoFavor,
+    updateSaldoFavor,
+    applyToSaldoFavor,
+    deleteSaldoFavor,
+    deleteSaldoFavorApplication,
+  } = useFiscalData();
   const { toast } = useToast();
 
   const [isAddEditDialogOpen, setIsAddEditDialogOpen] = useState(false);
-  const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
-
+  const [isManageDialogOpen, setIsManageDialogOpen] = useState(false);
+  
   const [editingRecord, setEditingRecord] = useState<SaldoFavor | null>(null);
-  const [applyingRecord, setApplyingRecord] = useState<SaldoFavor | null>(
-    null
-  );
+  const [managingRecord, setManagingRecord] = useState<SaldoFavor | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<SaldoFavor | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   const form = useForm<SaldoFavorFormValues>({
     resolver: zodResolver(saldoFavorSchema),
@@ -90,14 +112,16 @@ export default function ImpuestosFavorPage() {
     },
   });
 
-  // New form for applications
   const applyForm = useForm<ApplySaldoFormValues>({
     resolver: zodResolver(applySaldoSchema),
     defaultValues: { periodoAplicacion: "", montoAplicar: undefined },
   });
 
   useEffect(() => {
-    if (isAddEditDialogOpen) {
+    if (!isAddEditDialogOpen) {
+      setEditingRecord(null);
+      form.reset();
+    } else {
       if (editingRecord) {
         form.reset({
           filingDate: editingRecord.filingDate,
@@ -117,43 +141,43 @@ export default function ImpuestosFavorPage() {
   }, [editingRecord, isAddEditDialogOpen, form]);
 
   useEffect(() => {
-    if (!isApplyDialogOpen) {
-      setApplyingRecord(null);
+    if (!isManageDialogOpen) {
+      setManagingRecord(null);
       applyForm.reset();
     }
-  }, [isApplyDialogOpen, applyForm]);
+  }, [isManageDialogOpen, applyForm]);
 
   function onAddEditSubmit(data: SaldoFavorFormValues) {
     if (editingRecord) {
-      // Logic prevents editing originalAmount if already applied
       if (
         editingRecord.applications.length > 0 &&
         data.originalAmount !== editingRecord.originalAmount
       ) {
-        toast({
-          title: "Error de validación",
-          description:
-            "No se puede editar el monto original de un saldo que ya tiene aplicaciones.",
-          variant: "destructive",
-        });
+        form.setError("originalAmount", { type: "manual", message: "No se puede editar el monto si ya tiene aplicaciones." });
         return;
       }
-      const remainingAmount =
-        data.originalAmount -
-        (editingRecord.originalAmount - editingRecord.remainingAmount);
-      updateSaldoFavor({ ...editingRecord, ...data, remainingAmount });
+      const appliedAmount = editingRecord.originalAmount - editingRecord.remainingAmount;
+      const newRemainingAmount = data.originalAmount - appliedAmount;
+      
+      if (newRemainingAmount < -0.001) { // Allow for floating point inaccuracies
+          form.setError("originalAmount", { type: "manual", message: "El monto original no puede ser menor que el total ya aplicado." });
+          return;
+      }
+
+      updateSaldoFavor({ ...editingRecord, ...data, remainingAmount: newRemainingAmount });
+      toast({ title: "Registro actualizado", description: "El saldo a favor ha sido modificado." });
     } else {
       addSaldoFavor(data);
+      toast({ title: "Registro guardado", description: "El nuevo saldo a favor ha sido añadido." });
     }
-    form.reset();
-    setEditingRecord(null);
+    
     setIsAddEditDialogOpen(false);
   }
 
   function onApplySubmit(data: ApplySaldoFormValues) {
-    if (!applyingRecord) return;
+    if (!managingRecord) return;
 
-    if (data.montoAplicar > applyingRecord.remainingAmount) {
+    if (data.montoAplicar > managingRecord.remainingAmount) {
       applyForm.setError("montoAplicar", {
         type: "manual",
         message: "El monto no puede ser mayor al saldo remanente.",
@@ -162,22 +186,53 @@ export default function ImpuestosFavorPage() {
     }
 
     applyToSaldoFavor(
-      applyingRecord.id,
+      managingRecord.id,
       data.periodoAplicacion,
       data.montoAplicar
     );
-    setIsApplyDialogOpen(false);
+    applyForm.reset();
+    // Keep dialog open to see the result
   }
+  
+  const handleDeleteRequest = (record: SaldoFavor) => {
+    if (record.applications.length > 0) {
+      toast({
+        title: "Acción no permitida",
+        description: "No se puede borrar un saldo que ya tiene aplicaciones.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setDeleteTarget(record);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteTarget) {
+      deleteSaldoFavor(deleteTarget.id);
+      toast({ title: "Registro eliminado", description: "El saldo a favor ha sido borrado." });
+      setIsDeleteConfirmOpen(false);
+      setDeleteTarget(null);
+    }
+  };
 
   const handleEditClick = (record: SaldoFavor) => {
     setEditingRecord(record);
     setIsAddEditDialogOpen(true);
   };
 
-  const handleApplyClick = (record: SaldoFavor) => {
-    setApplyingRecord(record);
-    setIsApplyDialogOpen(true);
+  const handleManageClick = (record: SaldoFavor) => {
+    setManagingRecord(record);
+    setIsManageDialogOpen(true);
   };
+  
+  const handleDeleteApplication = (app: SaldoFavorApplication) => {
+      if (managingRecord) {
+          deleteSaldoFavorApplication(managingRecord.id, app.id);
+          toast({ title: "Aplicación eliminada" });
+      }
+  };
+
 
   const getStatusVariant = (status: SaldoFavor["status"]) => {
     switch (status) {
@@ -199,7 +254,6 @@ export default function ImpuestosFavorPage() {
 
   return (
     <div>
-      {/* Header and Add Button Dialog Trigger */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between">
         <PageHeader
           title="Impuestos a Favor"
@@ -227,49 +281,38 @@ export default function ImpuestosFavorPage() {
                 onSubmit={form.handleSubmit(onAddEditSubmit)}
                 className="space-y-4 py-4"
               >
-                {/* SaldoFavor form fields */}
                 <FormField
-                  control={form.control}
-                  name="period"
+                  control={form.control} name="period"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Periodo (Mes / Ejercicio)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej. 2025-05" {...field} />
-                      </FormControl>
+                      <FormControl><Input placeholder="Ej. 2025-05" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <FormField
-                  control={form.control}
-                  name="filingDate"
+                  control={form.control} name="filingDate"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Fecha de Presentación</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej. 2025-06-15" {...field} />
-                      </FormControl>
+                      <FormControl><Input type="date" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <FormField
-                  control={form.control}
-                  name="declarationNumber"
+                  control={form.control} name="declarationNumber"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Número de Declaración</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej. 123456789" {...field} />
-                      </FormControl>
+                      <FormControl><Input placeholder="Ej. 123456789" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <FormField
-                  control={form.control}
-                  name="originalAmount"
+                  control={form.control} name="originalAmount"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Monto Original del Saldo a Favor</FormLabel>
@@ -279,10 +322,7 @@ export default function ImpuestosFavorPage() {
                           placeholder="Ej. 1500.00"
                           {...field}
                           value={field.value ?? ""}
-                          disabled={
-                            !!editingRecord &&
-                            editingRecord.applications.length > 0
-                          }
+                          disabled={!!editingRecord && editingRecord.applications.length > 0}
                         />
                       </FormControl>
                       <FormMessage />
@@ -290,7 +330,7 @@ export default function ImpuestosFavorPage() {
                   )}
                 />
                 <DialogFooter>
-                  <Button type="submit">Guardar Registro</Button>
+                  <Button type="submit">Guardar Cambios</Button>
                 </DialogFooter>
               </form>
             </Form>
@@ -298,30 +338,21 @@ export default function ImpuestosFavorPage() {
         </Dialog>
       </div>
 
-      {/* Main Content */}
       <div className="grid gap-8 mt-6">
-        {/* Summary Card */}
         <Card className="max-w-md">
           <CardHeader>
             <CardTitle>Saldo Pendiente de Recuperar</CardTitle>
-            <CardDescription>
-              Este es el monto total que tienes a favor ante el SAT.
-            </CardDescription>
+            <CardDescription>Este es el monto total que tienes a favor ante el SAT.</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-bold text-primary">
-              ${(totalPending || 0).toFixed(2)}
-            </p>
+            <p className="text-4xl font-bold text-primary">${(totalPending || 0).toFixed(2)}</p>
           </CardContent>
         </Card>
 
-        {/* History Table */}
         <Card>
           <CardHeader>
             <CardTitle>Historial de Saldos a Favor</CardTitle>
-            <CardDescription>
-              Detalle de los saldos a favor generados y su estado de aplicación.
-            </CardDescription>
+            <CardDescription>Detalle de los saldos a favor generados y su estado de aplicación.</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
@@ -339,42 +370,35 @@ export default function ImpuestosFavorPage() {
                 {allSaldoFavor.length > 0 ? (
                   allSaldoFavor.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium">
-                        {item.period.replace("-", "/")}
-                      </TableCell>
+                      <TableCell className="font-medium">{item.period.replace("-", "/")}</TableCell>
                       <TableCell>{item.declarationNumber}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={getStatusVariant(item.status)}
-                          className={
-                            item.status === "Recuperado"
-                              ? "bg-green-100 text-green-800"
-                              : ""
-                          }
-                        >
+                        <Badge variant={getStatusVariant(item.status)} className={item.status === "Recuperado" ? "bg-green-100 text-green-800" : ""}>
                           {item.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        ${(item.originalAmount || 0).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        ${(item.remainingAmount || 0).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-center flex items-center justify-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyClick(item)}
-                          disabled={item.status === "Recuperado"}
-                        >
-                          <FilePlus2 className="mr-2 h-4 w-4" /> Aplicar
+                      <TableCell className="text-right">${(item.originalAmount || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium">${(item.remainingAmount || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-center flex items-center justify-center gap-1">
+                        <Button variant="outline" size="sm" onClick={() => handleManageClick(item)}>
+                          <ClipboardList className="mr-2 h-4 w-4" /> Gestionar
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEditClick(item)}
-                        >
+                        <TooltipProvider>
+                           <Tooltip>
+                            <TooltipTrigger asChild>
+                               <span tabIndex={0}>
+                                  <Button variant="ghost" size="icon" onClick={() => handleDeleteRequest(item)} disabled={item.applications.length > 0}>
+                                      <Trash2 className="h-4 w-4" />
+                                      <span className="sr-only">Borrar</span>
+                                  </Button>
+                               </span>
+                            </TooltipTrigger>
+                            {item.applications.length > 0 && (
+                               <TooltipContent><p>No se puede borrar si tiene aplicaciones.</p></TooltipContent>
+                            )}
+                           </Tooltip>
+                        </TooltipProvider>
+                        <Button variant="ghost" size="icon" onClick={() => handleEditClick(item)}>
                           <Pencil className="h-4 w-4" />
                           <span className="sr-only">Editar</span>
                         </Button>
@@ -383,9 +407,7 @@ export default function ImpuestosFavorPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No hay saldos a favor registrados.
-                    </TableCell>
+                    <TableCell colSpan={6} className="text-center h-24">No hay saldos a favor registrados.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -394,36 +416,36 @@ export default function ImpuestosFavorPage() {
         </Card>
       </div>
 
-      {/* Apply Credit Dialog */}
-      <Dialog open={isApplyDialogOpen} onOpenChange={setIsApplyDialogOpen}>
+      <Dialog open={isManageDialogOpen} onOpenChange={setIsManageDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Aplicar Saldo a Favor</DialogTitle>
+            <DialogTitle>Gestionar Saldo a Favor</DialogTitle>
             <DialogDescription>
-              Registra el uso de este saldo en un pago provisional. Saldo
-              remanente:{" "}
-              <span className="font-bold text-primary">
-                ${(applyingRecord?.remainingAmount || 0).toFixed(2)}
-              </span>
+              Aplica tu saldo o consulta su historial. Saldo remanente:{" "}
+              <span className="font-bold text-primary">${(managingRecord?.remainingAmount || 0).toFixed(2)}</span>
             </DialogDescription>
           </DialogHeader>
-          {applyingRecord && applyingRecord.applications.length > 0 && (
+          {managingRecord && managingRecord.applications.length > 0 && (
             <div className="space-y-2 py-2">
               <h4 className="text-sm font-medium">Aplicaciones Anteriores</h4>
-              <div className="max-h-24 overflow-y-auto rounded-md border text-sm">
+              <div className="max-h-32 overflow-y-auto rounded-md border text-sm">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Periodo</TableHead>
                       <TableHead className="text-right">Monto</TableHead>
+                      <TableHead className="text-right">Acción</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {applyingRecord.applications.map((app) => (
+                    {managingRecord.applications.map((app) => (
                       <TableRow key={app.id}>
                         <TableCell>{app.period}</TableCell>
+                        <TableCell className="text-right">${app.amount.toFixed(2)}</TableCell>
                         <TableCell className="text-right">
-                          ${app.amount.toFixed(2)}
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteApplication(app)}>
+                                <Trash2 className="h-3 w-3" />
+                            </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -433,50 +455,51 @@ export default function ImpuestosFavorPage() {
             </div>
           )}
           <Form {...applyForm}>
-            <form
-              onSubmit={applyForm.handleSubmit(onApplySubmit)}
-              className="space-y-4 pt-2"
-            >
-              <FormField
-                control={applyForm.control}
-                name="periodoAplicacion"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      Periodo de Aplicación (Mes / Ejercicio)
-                    </FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ej. 2025-07" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={applyForm.control}
-                name="montoAplicar"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Monto a Aplicar</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        placeholder="Ej. 500.00"
-                        {...field}
-                        value={field.value ?? ""}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="submit">Agregar Aplicación</Button>
-              </DialogFooter>
+            <form onSubmit={applyForm.handleSubmit(onApplySubmit)} className="space-y-4 pt-2">
+              <fieldset disabled={(managingRecord?.remainingAmount || 0) < 0.01}>
+                  <FormField
+                    control={applyForm.control} name="periodoAplicacion"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Periodo de Aplicación (Mes / Ejercicio)</FormLabel>
+                        <FormControl><Input placeholder="Ej. 2025-07" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={applyForm.control} name="montoAplicar"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Monto a Aplicar</FormLabel>
+                        <FormControl><Input type="number" placeholder="Ej. 500.00" {...field} value={field.value ?? ""} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <DialogFooter className="mt-4">
+                    <Button type="submit">Agregar Aplicación</Button>
+                  </DialogFooter>
+              </fieldset>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
+      
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Esta acción no se puede deshacer. Se borrará permanentemente el registro de saldo a favor.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setDeleteTarget(null)}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmDelete}>Confirmar</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -27,6 +27,8 @@ interface FiscalContextType {
   applyToSaldoFavor: (saldoFavorId: string, period: string, amount: number) => void;
   fiscalDataYears: { value: string; label: string; }[];
   updateRegimeForYear: (year: string, regime: string) => void;
+  deleteSaldoFavor: (id: string) => void;
+  deleteSaldoFavorApplication: (saldoId: string, appId: string) => void;
 }
 
 const FiscalContext = createContext<FiscalContextType | undefined>(undefined);
@@ -154,6 +156,37 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     }));
   };
 
+  const deleteSaldoFavor = (id: string) => {
+    setAllSaldoFavor(prev => prev.filter(item => item.id !== id));
+  };
+
+  const deleteSaldoFavorApplication = (saldoId: string, appId: string) => {
+    setAllSaldoFavor(prev => prev.map(item => {
+        if (item.id === saldoId) {
+            const applicationToRemove = item.applications.find(app => app.id === appId);
+            if (!applicationToRemove) return item;
+
+            const newApplications = item.applications.filter(app => app.id !== appId);
+            const newRemainingAmount = item.remainingAmount + applicationToRemove.amount;
+            
+            let newStatus: SaldoFavor['status'] = 'Parcialmente Aplicado';
+            if (newApplications.length === 0) {
+                newStatus = 'Pendiente';
+            }
+            
+            const finalRemainingAmount = Math.min(newRemainingAmount, item.originalAmount);
+
+            return {
+                ...item,
+                remainingAmount: finalRemainingAmount,
+                applications: newApplications,
+                status: newStatus,
+            };
+        }
+        return item;
+    }));
+  };
+
   const getFiscalDataForYear = (year: string) => {
     return fiscalData.filter(d => d.period.startsWith(year)).sort((a, b) => new Date(a.period).getTime() - new Date(b.period).getTime());
   };
@@ -171,6 +204,8 @@ export const FiscalDataProvider = ({ children }: { children: ReactNode }) => {
     fiscalDataYears: initialFiscalDataYears,
     updateRegimeForYear,
     applyToSaldoFavor,
+    deleteSaldoFavor,
+    deleteSaldoFavorApplication
   };
 
   return (

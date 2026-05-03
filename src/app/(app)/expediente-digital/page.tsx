@@ -22,14 +22,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { FileUp, File, Trash2, Download, FileImage } from "lucide-react";
-
-interface Document {
-  name: string;
-  type: string;
-  size: string;
-  date: string;
-  icon: React.ElementType;
-}
+import { useExpediente, type Document } from "@/context/expediente-context";
 
 const years = ["2030", "2029", "2028", "2027", "2026", "2025"];
 const months = [
@@ -48,7 +41,7 @@ const months = [
 ];
 
 export default function ExpedienteDigitalPage() {
-  const [documents, setDocuments] = useState<{ [key: string]: Document[] }>({});
+  const { documents, addDocument, deleteDocument } = useExpediente();
   const [selectedYear, setSelectedYear] = useState(years[0]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [monthToUpload, setMonthToUpload] = useState<string | null>(null);
@@ -59,7 +52,7 @@ export default function ExpedienteDigitalPage() {
 
     const key = `${selectedYear}-${monthToUpload}`;
 
-    const newDocuments: Document[] = Array.from(files).map(file => {
+    const newDocuments = Array.from(files).map(file => {
       const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
       return {
         name: file.name,
@@ -70,10 +63,7 @@ export default function ExpedienteDigitalPage() {
       };
     });
 
-    setDocuments(prev => ({
-        ...prev,
-        [key]: [...(prev[key] || []), ...newDocuments]
-    }));
+    newDocuments.forEach(doc => addDocument(key, doc));
     
     setMonthToUpload(null);
     if(e.target) {
@@ -86,12 +76,8 @@ export default function ExpedienteDigitalPage() {
     fileInputRef.current?.click();
   };
 
-  const handleDelete = (key: string, docName: string) => {
-    setDocuments(prev => {
-        const updatedDocs = { ...prev };
-        updatedDocs[key] = updatedDocs[key].filter(doc => doc.name !== docName);
-        return updatedDocs;
-    });
+  const handleDelete = (key: string, docId: string) => {
+    deleteDocument(key, docId);
   }
 
   const handleDownload = (docName: string) => {
@@ -159,7 +145,7 @@ export default function ExpedienteDigitalPage() {
                                                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDownload(doc.name)}>
                                                             <Download className="h-4 w-4" />
                                                         </Button>
-                                                        <Button variant="ghost" size="icon" className="h-6 w-6 hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(key, doc.name)}>
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6 hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(key, doc.id)}>
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
                                                     </div>
