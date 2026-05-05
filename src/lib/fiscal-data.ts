@@ -31,6 +31,11 @@ export interface Invoice {
   concept: string;
   invoiceType: string;
   paymentMethod: string;
+  paymentForm: string;
+  subtotal16: number;
+  subtotal8: number;
+  subtotal0: number;
+  subtotalExento: number;
 }
 
 export interface SaldoFavorApplication {

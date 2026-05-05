@@ -67,11 +67,17 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
         const discount = getNumericAttribute(comprobante, "Descuento");
         const invoiceType = getAttribute(comprobante, "TipoDeComprobante");
         const paymentMethod = getAttribute(comprobante, "MetodoPago");
+        const paymentForm = getAttribute(comprobante, "FormaPago");
         
         let ivaTrasladado = 0;
         let iepsTrasladado = 0;
         let isrRetenido = 0;
         let ivaRetenido = 0;
+
+        let subtotal16 = 0;
+        let subtotal8 = 0;
+        let subtotal0 = 0;
+        let subtotalExento = 0;
 
         const conceptosNodes = xmlDoc.getElementsByTagName("cfdi:Concepto");
         for (let i = 0; i < conceptosNodes.length; i++) {
@@ -84,8 +90,21 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
                 const traslado = trasladosNodes[j];
                 const importe = getNumericAttribute(traslado, "Importe");
                 const impuesto = getAttribute(traslado, "Impuesto");
+                const base = getNumericAttribute(traslado, "Base");
+                const tipoFactor = getAttribute(traslado, "TipoFactor");
+                const tasaOCuota = getAttribute(traslado, "TasaOCuota");
+
                 if (impuesto === "002") { // IVA
                     ivaTrasladado += importe;
+                    
+                    if (tipoFactor === "Exento") {
+                        subtotalExento += base;
+                    } else {
+                        const rate = parseFloat(tasaOCuota);
+                        if (rate === 0.16) subtotal16 += base;
+                        else if (rate === 0.08) subtotal8 += base;
+                        else if (rate === 0) subtotal0 += base;
+                    }
                 } else if (impuesto === "003") { // IEPS
                     iepsTrasladado += importe;
                 }
@@ -124,6 +143,11 @@ const parseCfdi = (xmlString: string): Omit<Invoice, 'id' | 'type'> | { error: s
             concept: concept,
             invoiceType: invoiceType,
             paymentMethod: paymentMethod,
+            paymentForm: paymentForm,
+            subtotal16: subtotal16,
+            subtotal8: subtotal8,
+            subtotal0: subtotal0,
+            subtotalExento: subtotalExento,
         };
 
         return parsedInvoice;
@@ -181,7 +205,12 @@ export default function AnalisisXmlPage() {
             type: "Ingreso",
             concept: "Servicios profesionales mes actual",
             invoiceType: "I",
-            paymentMethod: "PUE"
+            paymentMethod: "PUE",
+            paymentForm: "03",
+            subtotal16: 25000,
+            subtotal8: 0,
+            subtotal0: 0,
+            subtotalExento: 0
         },
         {
             id: `sim-${Math.random()}`,
@@ -199,7 +228,12 @@ export default function AnalisisXmlPage() {
             type: "Gasto",
             concept: "Equipo de oficina",
             invoiceType: "I",
-            paymentMethod: "PUE"
+            paymentMethod: "PUE",
+            paymentForm: "01",
+            subtotal16: 0,
+            subtotal8: 0,
+            subtotal0: 8000,
+            subtotalExento: 0
         }
     ];
 
@@ -408,7 +442,12 @@ export default function AnalisisXmlPage() {
         'Concepto': inv.concept,
         'Tipo': inv.invoiceType,
         'Método Pago': inv.paymentMethod,
+        'Forma Pago': inv.paymentForm,
         'Subtotal': inv.subtotal,
+        'Subtotal 16%': inv.subtotal16,
+        'Subtotal 8%': inv.subtotal8,
+        'Subtotal 0%': inv.subtotal0,
+        'Subtotal Exento': inv.subtotalExento,
         'Descuento': inv.discount,
         'IVA Trasladado': inv.iva,
         'IEPS': inv.ieps,
@@ -424,7 +463,12 @@ export default function AnalisisXmlPage() {
         'Concepto': inv.concept,
         'Tipo': inv.invoiceType,
         'Método Pago': inv.paymentMethod,
+        'Forma Pago': inv.paymentForm,
         'Subtotal': inv.subtotal,
+        'Subtotal 16%': inv.subtotal16,
+        'Subtotal 8%': inv.subtotal8,
+        'Subtotal 0%': inv.subtotal0,
+        'Subtotal Exento': inv.subtotalExento,
         'Descuento': inv.discount,
         'IVA Acreditable': inv.iva,
         'IEPS': inv.ieps,
@@ -650,6 +694,7 @@ export default function AnalisisXmlPage() {
                         <TableHead>Concepto</TableHead>
                         <TableHead>Tipo</TableHead>
                         <TableHead>Método Pago</TableHead>
+                        <TableHead>Forma Pago</TableHead>
                         <TableHead className="text-right">Subtotal</TableHead>
                         <TableHead className="text-right">Descuento</TableHead>
                         <TableHead className="text-right">IVA Tras.</TableHead>
@@ -671,6 +716,7 @@ export default function AnalisisXmlPage() {
                           <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
                           <TableCell>{invoice.invoiceType}</TableCell>
                           <TableCell>{invoice.paymentMethod}</TableCell>
+                          <TableCell>{invoice.paymentForm}</TableCell>
                           <TableCell className="text-right">
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
@@ -712,6 +758,7 @@ export default function AnalisisXmlPage() {
                           <TableHead>Concepto</TableHead>
                            <TableHead>Tipo</TableHead>
                           <TableHead>Método Pago</TableHead>
+                          <TableHead>Forma Pago</TableHead>
                           <TableHead className="text-right">Subtotal</TableHead>
                            <TableHead className="text-right">Descuento</TableHead>
                           <TableHead className="text-right">IVA Acreditable</TableHead>
@@ -731,6 +778,7 @@ export default function AnalisisXmlPage() {
                           <TableCell className="max-w-xs truncate">{invoice.concept}</TableCell>
                            <TableCell>{invoice.invoiceType}</TableCell>
                           <TableCell>{invoice.paymentMethod}</TableCell>
+                          <TableCell>{invoice.paymentForm}</TableCell>
                           <TableCell className="text-right">
                             ${(invoice.subtotal || 0).toFixed(2)}
                           </TableCell>
