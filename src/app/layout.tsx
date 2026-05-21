@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DeclaraFacil",
+  title: "Declara IA",
   description:
     "Plataforma web sencilla y minimalista para apoyo en control fiscal y financiero básico para personas físicas en México.",
 };
