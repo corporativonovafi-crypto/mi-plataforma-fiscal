@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estimador de Impuestos RESICO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12261c;
+    --paper:#eef1ea;
+    --ledger-green:#0f2a20;
+    --ledger-green-light:#173a2c;
+    --line:#2b5240;
+    --gold:#c99a3e;
+    --gold-bright:#e0b658;
+    --cream:#f4f1e6;
+    --red-stamp:#9c3b30;
+    --ok-green:#4f8f6d;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--ledger-green);
+    color:var(--cream);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    background-image:linear-gradient(var(--ledger-green-light) 1px, transparent 1px);
+    background-size: 100% 2.1em;
+    background-attachment:local;
+  }
+  .wrap{ max-width:1320px; margin:0 auto; padding:48px 28px 80px; }
+
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end; gap:24px;
+    border-bottom:2px solid var(--line); padding-bottom:20px; margin-bottom:36px; flex-wrap:wrap;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--gold-bright); margin:0 0 8px;
+  }
+  h1{
+    font-family:'Lora',serif; font-weight:700; font-size:clamp(28px,4vw,40px);
+    margin:0; color:var(--cream); letter-spacing:-.01em;
+  }
+  header p{ max-width:420px; font-size:14px; line-height:1.55; color:#c9d4ca; margin:0; }
+
+  .stamp{
+    width:92px;height:92px; border:2.5px solid var(--gold); border-radius:50%;
+    display:flex;align-items:center;justify-content:center; flex-shrink:0;
+    transform:rotate(-8deg); position:relative;
+  }
+  .stamp::before{ content:''; position:absolute;inset:6px; border:1px solid var(--gold); border-radius:50%; }
+  .stamp span{
+    font-family:'IBM Plex Mono',monospace; font-size:9px; letter-spacing:.08em;
+    color:var(--gold-bright); text-align:center; line-height:1.5; text-transform:uppercase;
+  }
+
+  .dropzone{
+    border:2px dashed var(--line); border-radius:4px; padding:40px 24px; text-align:center;
+    cursor:pointer; transition:border-color .15s ease, background .15s ease;
+    background:rgba(255,255,255,0.02); position:relative;
+  }
+  .dropzone:hover, .dropzone.drag{ border-color:var(--gold); background:rgba(201,154,62,0.06); }
+  .dropzone .dz-title{ font-family:'Lora',serif; font-size:19px; font-weight:600; margin:0 0 6px; color:var(--cream); }
+  .dropzone .dz-sub{ font-size:13px; color:#9fb0a3; margin:0; }
+  .dropzone .dz-sub b{ color:var(--gold-bright); font-weight:600; }
+  input[type=file]{display:none;}
+
+  .toolbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    margin:28px 0 14px; flex-wrap:wrap;
+  }
+  .count{ font-family:'IBM Plex Mono',monospace; font-size:13px; color:#c9d4ca; }
+  .count b{ color:var(--gold-bright); font-size:15px; }
+
+  .btn{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px; border:none; border-radius:3px;
+    padding:11px 20px; cursor:pointer; letter-spacing:.01em; display:inline-flex; align-items:center;
+    gap:8px; transition:transform .1s ease, box-shadow .15s ease;
+  }
+  .btn-primary{ background:var(--gold); color:#1c1204; }
+  .btn-primary:hover:not(:disabled){ background:var(--gold-bright); box-shadow:0 2px 14px rgba(201,154,62,.35);}
+  .btn-primary:disabled{ opacity:.35; cursor:not-allowed; }
+  .btn-ghost{ background:transparent; border:1px solid var(--line); color:#c9d4ca; }
+  .btn-ghost:hover{ border-color:var(--gold); color:var(--gold-bright); }
+
+  .section-title{
+    font-family:'Lora',serif; font-size:18px; font-weight:600; color:var(--cream);
+    margin:36px 0 4px;
+  }
+  .section-note{
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:#9fb0a3; margin:0 0 14px;
+  }
+
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:8px; }
+  .card{
+    border:1px solid var(--line); border-radius:6px; padding:16px 18px; background:rgba(255,255,255,0.02);
+  }
+  .card .label{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase;
+    letter-spacing:.05em; color:#9fb0a3; margin:0 0 6px;
+  }
+  .card .value{ font-family:'Lora',serif; font-size:22px; font-weight:700; color:var(--cream); margin:0; }
+  .card .value.pos{ color:#e08b7f; }
+  .card .value.neg{ color:var(--ok-green); }
+  .card .sub{ font-size:11.5px; color:#9fb0a3; margin:4px 0 0; }
+
+  .ledger{ border:1px solid var(--line); border-radius:4px; overflow:hidden; margin-top:4px; }
+  .table-scroll{ overflow-x:auto; }
+  table{
+    width:100%; border-collapse:collapse; font-family:'IBM Plex Mono',monospace; font-size:12.5px;
+  }
+  thead th{
+    text-align:left; font-family:'Inter',sans-serif; font-weight:600; font-size:10.5px;
+    text-transform:uppercase; letter-spacing:.05em; color:var(--gold-bright);
+    background:rgba(255,255,255,0.03); padding:12px 12px; border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:11px 12px; border-bottom:1px solid rgba(43,82,64,0.5); color:#dce6dd; white-space:nowrap;
+  }
+  tbody tr:hover{ background:rgba(255,255,255,0.025); }
+  td.num{ text-align:right; }
+
+  /* --- Bloques mensuales verticales --- */
+  .month-block{ margin-bottom:36px; }
+  .month-header{
+    display:flex; align-items:center; gap:12px; margin-bottom:14px;
+  }
+  .month-header h3{
+    font-family:'Lora',serif; font-size:20px; font-weight:700; color:var(--cream); margin:0;
+  }
+  .month-header .rule{ flex:1; height:1px; background:var(--line); }
+
+  .regime-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start;
+  }
+  @media (max-width:820px){ .regime-grid{ grid-template-columns:1fr; } }
+
+  .regime-panel{
+    border:1px solid var(--line); border-radius:6px; overflow:hidden;
+    background:rgba(255,255,255,0.015);
+  }
+  .regime-panel .panel-head{
+    padding:13px 18px; font-family:'Inter',sans-serif; font-weight:700; font-size:13px;
+    letter-spacing:.04em; text-transform:uppercase;
+  }
+  .regime-panel.resico .panel-head{ background:rgba(79,143,109,0.18); color:#9fd8b8; border-bottom:1px solid rgba(79,143,109,0.4); }
+  .regime-panel.general .panel-head{ background:rgba(156,59,48,0.18); color:#e6a89c; border-bottom:1px solid rgba(156,59,48,0.4); }
+  .regime-panel.iva .panel-head{ background:rgba(201,154,62,0.18); color:var(--gold-bright); border-bottom:1px solid rgba(201,154,62,0.4); }
+
+  .kv-table{ width:100%; border-collapse:collapse; font-family:'IBM Plex Mono',monospace; font-size:13px; }
+  .kv-table tr td{
+    padding:10px 18px; border-bottom:1px solid rgba(43,82,64,0.4); color:#c9d4ca;
+  }
+  .kv-table tr:last-child td{ border-bottom:none; }
+  .kv-table td.k{ text-align:left; }
+  .kv-table td.v{ text-align:right; color:#dce6dd; white-space:nowrap; }
+  .kv-table tr.subtle td{ color:#8ea394; font-size:12px; }
+  .kv-table tr.total td{
+    font-family:'Inter',sans-serif; font-weight:700; font-size:14px; padding-top:13px; padding-bottom:13px;
+    border-top:2px solid var(--line); background:rgba(255,255,255,0.025);
+  }
+  .kv-table tr.total td.v.pos{ color:#e08b7f; }
+  .kv-table tr.total td.v.neg{ color:var(--ok-green); }
+
+  .regime-note{
+    padding:10px 18px 14px; font-size:11.5px; color:#8ea394; line-height:1.5;
+    border-top:1px solid var(--line);
+  }
+
+  .empty{ text-align:center; padding:50px 20px; color:#7f9284; font-size:13.5px; font-family:'Inter',sans-serif; }
+
+  .disclaimer{
+    margin-top:32px; padding:16px 18px; border:1px solid var(--line); border-radius:6px;
+    background:rgba(255,255,255,0.02); font-size:12.5px; line-height:1.6; color:#9fb0a3;
+  }
+  .disclaimer b{ color:var(--gold-bright); }
+
+  footer{
+    margin-top:40px; padding-top:20px; border-top:1px solid var(--line); font-size:12px;
+    color:#7f9284; font-family:'IBM Plex Mono',monospace; display:flex; justify-content:space-between;
+    flex-wrap:wrap; gap:8px;
+  }
+
+  @media (max-width:640px){
+    .wrap{padding:32px 16px 60px;}
+    header{flex-direction:column;align-items:flex-start;}
+    .stamp{display:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <p class="eyebrow">Personas Físicas · RESICO vs. Régimen General</p>
+      <h1>Estimador de Impuestos RESICO</h1>
+      <p>Carga tu Excel de Ingresos y Egresos (CFDI) y obtén un estimado del ISR mensual bajo RESICO, comparado contra el régimen general de actividad empresarial. Todo se procesa en tu navegador — ningún archivo se envía a un servidor.</p>
+    </div>
+    <div class="stamp"><span>Procesado<br>Local · SAT</span></div>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <p class="dz-title">Arrastra tu archivo Excel aquí</p>
+    <p class="dz-sub">o <b>haz clic para seleccionarlo</b> · debe tener las hojas "Ingresos" y "Egresos"</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
+  </div>
+
+  <div class="toolbar">
+    <div class="count" id="countLabel"><b>0</b> archivo(s) cargado(s)</div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-ghost" id="clearBtn">Limpiar todo</button>
+      <button class="btn btn-primary" id="exportBtn" disabled>Exportar a Excel</button>
+    </div>
+  </div>
+
+  <div id="emptyState" class="empty">Aún no has cargado ningún archivo.</div>
+
+  <div id="resultsWrap" style="display:none;">
+
+    <p class="section-title">Resumen del periodo</p>
+    <p class="section-note">Totales acumulados de todos los meses cargados</p>
+    <div class="cards" id="summaryCards"></div>
+
+    <p class="section-title">Desglose mensual — ISR RESICO vs. Régimen General</p>
+    <p class="section-note">Cada mes se muestra en dos paneles separados: <b>RESICO</b> (tasa fija sobre ingreso bruto, sin deducciones) y <b>Régimen General</b> (tarifa progresiva sobre utilidad fiscal = ingresos − egresos deducibles), más un panel de IVA informativo.</p>
+
+    <div id="monthsContainer"></div>
+
+    <div class="disclaimer">
+      <b>Notas y supuestos:</b> el ISR RESICO se calcula aplicando la tasa fija del mes sobre el ingreso <i>cobrado</i> (Subtotal de CFDI de ingreso), sin restar gastos, tal como marca la LISR para este régimen. El ISR de Régimen General se calcula sobre la utilidad fiscal del mes (ingresos − egresos con Subtotal deducible) usando la tarifa progresiva mensual, <b>sin acumular</b> los pagos provisionales de meses anteriores del ejercicio (en la práctica, el régimen general acumula ingresos y deducciones desde enero, lo que puede cambiar el resultado real). En ambos casos se resta el ISR ya retenido según los CFDI para estimar el saldo a cargo o a favor del mes. Este es un cálculo de referencia — verifica el tratamiento fiscal aplicable a tu caso con tu contador.
+    </div>
+
+  </div>
+
+  <footer>
+    <span>Tarifas ISR y RESICO 2026</span>
+    <span>Procesamiento 100% local en el navegador</span>
+  </footer>
+
+</div>
+
+<script>
+// --- Tablas fiscales 2026 ---
+
+// RESICO: tasa fija aplicada sobre el ingreso mensual bruto (sin deducciones)
+const RESICO_TASAS_MENSUALES_2026 = [
+  [0.01,      25000.00,   1.00],
+  [25000.01,  50000.00,   1.10],
+  [50001.00,  83333.33,   1.50],
+  [83333.34,  208333.33,  2.00],
+  [208333.34, Infinity,   2.50]
+];
+
+// ISR mensual progresivo (Art. 96 LISR): [límite inferior, límite superior, cuota fija, % excedente]
+const ISR_TABLA_MENSUAL_2026 = [
+  [0.01,        844.59,       0,         1.92],
+  [844.60,      7168.51,      16.22,     6.40],
+  [7168.52,     12598.02,     420.95,    10.88],
+  [12598.03,    14644.64,     1011.68,   16.00],
+  [14644.65,    17533.64,     1339.14,   17.92],
+  [17533.65,    35362.83,     1856.84,   21.36],
+  [35362.84,    55736.68,     5665.16,   23.52],
+  [55736.69,    106410.50,    10457.09,  30.00],
+  [106410.51,   141880.66,    25659.23,  32.00],
+  [141880.67,   425641.99,    37009.69,  34.00],
+  [425642.00,   Infinity,     133488.54, 35.00]
+];
+
+function calcularRESICO(ingresoMensual){
+  if(!(ingresoMensual > 0)) return {tasa:0, isr:0};
+  for(const [limInf, limSup, tasa] of RESICO_TASAS_MENSUALES_2026){
+    if(ingresoMensual >= limInf && ingresoMensual <= limSup){
+      return {tasa, isr: ingresoMensual * (tasa/100)};
+    }
+  }
+  const last = RESICO_TASAS_MENSUALES_2026[RESICO_TASAS_MENSUALES_2026.length-1];
+  return {tasa:last[2], isr: ingresoMensual * (last[2]/100)};
+}
+
+function calcularISRProgresivo(baseGravable){
+  if(!(baseGravable > 0)) return {isr:0, cuotaFija:0, pct:0};
+  for(const [limInf, limSup, cuotaFija, pct] of ISR_TABLA_MENSUAL_2026){
+    if(baseGravable >= limInf && baseGravable <= limSup){
+      const excedente = baseGravable - limInf;
+      const marginal = excedente * (pct/100);
+      return {isr: cuotaFija + marginal, cuotaFija, pct};
+    }
+  }
+  return {isr:0, cuotaFija:0, pct:0};
+}
+
+// --- Utilidades ---
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+function num(v){
+  const n = parseFloat(v);
+  return isNaN(n) ? 0 : n;
+}
+function money(n){
+  const v = (n===undefined || n===null || isNaN(n)) ? 0 : n;
+  return v.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function moneyClass(n){ return n > 0.004 ? 'pos' : (n < -0.004 ? 'neg' : ''); }
+
+function excelSerialToDate(serial){
+  const utcDays = Math.floor(serial - 25569);
+  const utcValue = utcDays * 86400;
+  const d = new Date(utcValue * 1000);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function parseFecha(v){
+  if(v instanceof Date && !isNaN(v)) return v;
+  if(typeof v === 'number') return excelSerialToDate(v);
+  if(typeof v === 'string'){
+    const d = new Date(v);
+    if(!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+function monthKey(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+function monthLabel(key){
+  const [y,m] = key.split('-');
+  return MESES[parseInt(m,10)-1] + ' ' + y;
+}
+
+// meses[key] = {ingreso, egreso, isrRetenido, ivaTrasladado, ivaAcreditable, ivaRetenido}
+let meses = {};
+let filesLoaded = [];
+
+function getMonthBucket(key){
+  if(!meses[key]){
+    meses[key] = {ingreso:0, egreso:0, isrRetenido:0, ivaTrasladado:0, ivaAcreditable:0, ivaRetenido:0};
+  }
+  return meses[key];
+}
+
+function procesarWorkbook(wb, fileName){
+  const wsIngresos = wb.Sheets['Ingresos'];
+  const wsEgresos = wb.Sheets['Egresos'];
+
+  if(!wsIngresos && !wsEgresos){
+    throw new Error('El archivo no tiene hojas "Ingresos" ni "Egresos"');
+  }
+
+  if(wsIngresos){
+    const rows = XLSX.utils.sheet_to_json(wsIngresos, {defval:0});
+    rows.forEach(r=>{
+      const fecha = parseFecha(r['Fecha']);
+      if(!fecha) return;
+      const bucket = getMonthBucket(monthKey(fecha));
+      bucket.ingreso += num(r['Subtotal']);
+      bucket.isrRetenido += num(r['ISR Retenido']);
+      bucket.ivaTrasladado += num(r['IVA Trasladado']);
+      bucket.ivaRetenido += num(r['IVA Retenido']);
+    });
+  }
+
+  if(wsEgresos){
+    const rows = XLSX.utils.sheet_to_json(wsEgresos, {defval:0});
+    rows.forEach(r=>{
+      const fecha = parseFecha(r['Fecha']);
+      if(!fecha) return;
+      const bucket = getMonthBucket(monthKey(fecha));
+      bucket.egreso += num(r['Subtotal']);
+      bucket.ivaAcreditable += num(r['IVA Acreditable']);
+    });
+  }
+}
+
+async function handleFiles(fileList){
+  const files = Array.from(fileList).filter(f => /\.(xlsx|xls)$/i.test(f.name));
+  for(const file of files){
+    try{
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, {type:'array', cellDates:true});
+      procesarWorkbook(wb, file.name);
+      filesLoaded.push({fileName:file.name, ok:true});
+    }catch(e){
+      filesLoaded.push({fileName:file.name, ok:false, error: e.message || 'No se pudo leer el archivo'});
+    }
+  }
+  render();
+}
+
+function render(){
+  const countLabel = document.getElementById('countLabel');
+  const exportBtn = document.getElementById('exportBtn');
+  const emptyState = document.getElementById('emptyState');
+  const resultsWrap = document.getElementById('resultsWrap');
+
+  countLabel.innerHTML = `<b>${filesLoaded.length}</b> archivo${filesLoaded.length===1?'':'s'} cargado${filesLoaded.length===1?'':'s'}`;
+
+  const monthKeys = Object.keys(meses).sort();
+  exportBtn.disabled = monthKeys.length === 0;
+
+  if(monthKeys.length === 0){
+    emptyState.style.display = 'block';
+    resultsWrap.style.display = 'none';
+    return;
+  }
+  emptyState.style.display = 'none';
+  resultsWrap.style.display = 'block';
+
+  const monthsContainer = document.getElementById('monthsContainer');
+
+  let totIngreso=0, totEgreso=0, totIsrRet=0, totIsrResico=0, totIsrResicoCargo=0, totIsrGeneral=0, totIsrGeneralCargo=0;
+
+  monthsContainer.innerHTML = monthKeys.map(key=>{
+    const m = meses[key];
+    const utilidad = m.ingreso - m.egreso;
+    const resico = calcularRESICO(m.ingreso);
+    const general = calcularISRProgresivo(utilidad);
+    const resicoCargo = resico.isr - m.isrRetenido;
+    const generalCargo = general.isr - m.isrRetenido;
+    const ivaCargo = m.ivaTrasladado - m.ivaAcreditable - m.ivaRetenido;
+
+    totIngreso += m.ingreso;
+    totEgreso += m.egreso;
+    totIsrRet += m.isrRetenido;
+    totIsrResico += resico.isr;
+    totIsrResicoCargo += resicoCargo;
+    totIsrGeneral += general.isr;
+    totIsrGeneralCargo += generalCargo;
+
+    return `
+    <div class="month-block">
+      <div class="month-header"><h3>${monthLabel(key)}</h3><div class="rule"></div></div>
+      <div class="regime-grid">
+
+        <div class="regime-panel resico">
+          <div class="panel-head">RESICO</div>
+          <table class="kv-table">
+            <tr><td class="k">Ingreso Gravable (cobrado)</td><td class="v">$${money(m.ingreso)}</td></tr>
+            <tr><td class="k">Tasa aplicada según tabla RESICO</td><td class="v">${resico.tasa.toFixed(2)}%</td></tr>
+            <tr><td class="k">ISR Determinado</td><td class="v">$${money(resico.isr)}</td></tr>
+            <tr><td class="k">(−) ISR Retenido según CFDI</td><td class="v">$${money(m.isrRetenido)}</td></tr>
+            <tr class="total"><td class="k">ISR a cargo / (a favor)</td><td class="v ${moneyClass(resicoCargo)}">$${money(resicoCargo)}</td></tr>
+          </table>
+          <div class="regime-note">Tasa fija sobre el ingreso bruto cobrado — RESICO no permite deducir gastos.</div>
+        </div>
+
+        <div class="regime-panel general">
+          <div class="panel-head">Régimen General</div>
+          <table class="kv-table">
+            <tr><td class="k">Ingreso</td><td class="v">$${money(m.ingreso)}</td></tr>
+            <tr><td class="k">(−) Egresos Deducibles</td><td class="v">$${money(m.egreso)}</td></tr>
+            <tr><td class="k">Utilidad Fiscal</td><td class="v">$${money(utilidad)}</td></tr>
+            <tr class="subtle"><td class="k">Cuota fija + % excedente aplicado</td><td class="v">$${money(general.cuotaFija)} + ${general.pct.toFixed(2)}%</td></tr>
+            <tr><td class="k">ISR Determinado</td><td class="v">$${money(general.isr)}</td></tr>
+            <tr><td class="k">(−) ISR Retenido según CFDI</td><td class="v">$${money(m.isrRetenido)}</td></tr>
+            <tr class="total"><td class="k">ISR a cargo / (a favor)</td><td class="v ${moneyClass(generalCargo)}">$${money(generalCargo)}</td></tr>
+          </table>
+          <div class="regime-note">Tarifa progresiva mensual sobre la utilidad fiscal — sin acumular pagos provisionales de meses anteriores.</div>
+        </div>
+
+      </div>
+
+      <div class="regime-panel iva" style="margin-top:18px;">
+        <div class="panel-head">IVA del mes (informativo)</div>
+        <table class="kv-table">
+          <tr><td class="k">IVA Trasladado (cobrado)</td><td class="v">$${money(m.ivaTrasladado)}</td></tr>
+          <tr><td class="k">(−) IVA Acreditable (pagado)</td><td class="v">$${money(m.ivaAcreditable)}</td></tr>
+          <tr><td class="k">(−) IVA Retenido</td><td class="v">$${money(m.ivaRetenido)}</td></tr>
+          <tr class="total"><td class="k">IVA a cargo / (a favor)</td><td class="v ${moneyClass(ivaCargo)}">$${money(ivaCargo)}</td></tr>
+        </table>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('summaryCards').innerHTML = `
+    <div class="card">
+      <p class="label">Ingreso gravable total</p>
+      <p class="value">$${money(totIngreso)}</p>
+      <p class="sub">${monthKeys.length} mes${monthKeys.length===1?'':'es'} · ISR retenido: $${money(totIsrRet)}</p>
+    </div>
+    <div class="card">
+      <p class="label">ISR RESICO a cargo / (favor)</p>
+      <p class="value ${moneyClass(totIsrResicoCargo)}">$${money(totIsrResicoCargo)}</p>
+      <p class="sub">Determinado: $${money(totIsrResico)}</p>
+    </div>
+    <div class="card">
+      <p class="label">ISR Régimen General a cargo / (favor)</p>
+      <p class="value ${moneyClass(totIsrGeneralCargo)}">$${money(totIsrGeneralCargo)}</p>
+      <p class="sub">Determinado: $${money(totIsrGeneral)} · Utilidad: $${money(totIngreso-totEgreso)}</p>
+    </div>
+  `;
+}
+
+// Drag & drop
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+dropzone.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', (e)=> handleFiles(e.target.files));
+['dragenter','dragover'].forEach(evt=>{
+  dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); e.stopPropagation(); dropzone.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', (e)=>{
+  const dt = e.dataTransfer;
+  if(dt && dt.files) handleFiles(dt.files);
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  meses = {};
+  filesLoaded = [];
+  fileInput.value = '';
+  render();
+});
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const monthKeys = Object.keys(meses).sort();
+  if(monthKeys.length === 0) return;
+
+  const aoa = [];
+  const merges = [];
+  const numberFmtRows = []; // {row, fmt} for column B (index 1)
+
+  function pushRow(row, fmt){
+    aoa.push(row);
+    if(fmt) numberFmtRows.push({row: aoa.length-1, fmt});
+  }
+  function pushSectionHeader(text){
+    pushRow([text, '']);
+    merges.push({s:{r:aoa.length-1,c:0}, e:{r:aoa.length-1,c:1}});
+  }
+
+  pushRow(['ESTIMADO DE ISR — RESICO vs. RÉGIMEN GENERAL', '']);
+  merges.push({s:{r:0,c:0}, e:{r:0,c:1}});
+  pushRow([]);
+
+  monthKeys.forEach(key=>{
+    const m = meses[key];
+    const utilidad = m.ingreso - m.egreso;
+    const resico = calcularRESICO(m.ingreso);
+    const general = calcularISRProgresivo(utilidad);
+    const resicoCargo = resico.isr - m.isrRetenido;
+    const generalCargo = general.isr - m.isrRetenido;
+    const ivaCargo = m.ivaTrasladado - m.ivaAcreditable - m.ivaRetenido;
+
+    pushSectionHeader('MES: ' + monthLabel(key).toUpperCase());
+    pushRow([]);
+
+    pushSectionHeader('RESICO');
+    pushRow(['Ingreso Gravable (cobrado)', m.ingreso], '$');
+    pushRow(['Tasa aplicada según tabla RESICO', resico.tasa/100], '%');
+    pushRow(['ISR Determinado', resico.isr], '$');
+    pushRow(['(-) ISR Retenido según CFDI', m.isrRetenido], '$');
+    pushRow(['ISR a cargo / (a favor)', resicoCargo], '$');
+    pushRow([]);
+
+    pushSectionHeader('RÉGIMEN GENERAL');
+    pushRow(['Ingreso', m.ingreso], '$');
+    pushRow(['(-) Egresos Deducibles', m.egreso], '$');
+    pushRow(['Utilidad Fiscal', utilidad], '$');
+    pushRow(['Cuota Fija Aplicada', general.cuotaFija], '$');
+    pushRow(['% Excedente Aplicado', general.pct/100], '%');
+    pushRow(['ISR Determinado', general.isr], '$');
+    pushRow(['(-) ISR Retenido según CFDI', m.isrRetenido], '$');
+    pushRow(['ISR a cargo / (a favor)', generalCargo], '$');
+    pushRow([]);
+
+    pushSectionHeader('IVA DEL MES (INFORMATIVO)');
+    pushRow(['IVA Trasladado (cobrado)', m.ivaTrasladado], '$');
+    pushRow(['(-) IVA Acreditable (pagado)', m.ivaAcreditable], '$');
+    pushRow(['(-) IVA Retenido', m.ivaRetenido], '$');
+    pushRow(['IVA a cargo / (a favor)', ivaCargo], '$');
+    pushRow([]);
+    pushRow([]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:42},{wch:18}];
+  ws['!merges'] = merges;
+
+  numberFmtRows.forEach(({row, fmt})=>{
+    const ref = XLSX.utils.encode_cell({r:row, c:1});
+    if(ws[ref]){
+      ws[ref].z = fmt === '%' ? '0.00%' : '$#,##0.00';
+    }
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Estimado RESICO vs General');
+
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `estimado_isr_resico_${today}.xlsx`);
+});
+
+render();
+</script>
+</body>
+</html>
