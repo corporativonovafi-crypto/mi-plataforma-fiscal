@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd" Version="4.0" Serie="A" Folio="1001" Fecha="2026-11-05T10:00:00" FormaPago="03" MetodoPago="PUE" Moneda="MXN" SubTotal="10000.00" Descuento="0.00" Total="11600.00" TipoDeComprobante="I" Exportacion="01" LugarExpedicion="01000" NoCertificado="00001000000000000000" Sello="SELLO_FICTICIO">
+  <cfdi:Emisor Rfc="PROV010101AA1" Nombre="PROVEEDOR DEMO UNO SA DE CV" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="DEMO010101AB1" Nombre="EMPRESA DEMO FICTICIA, S.A. DE C.V." DomicilioFiscalReceptor="01000" RegimenFiscalReceptor="601" UsoCFDI="G03"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="43211500" NoIdentificacion="1" Cantidad="1" ClaveUnidad="E48" Unidad="SERVICIO" Descripcion="SERVICIO DE MANTENIMIENTO" ValorUnitario="10000.00" Importe="10000.00" Descuento="0.00" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="10000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1600.00"/>
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="1600.00">
+    <cfdi:Traslados>
+      <cfdi:Traslado Base="10000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1600.00"/>
+    </cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="00000000-0000-4000-8000-000000000001" FechaTimbrado="2026-11-05T12:00:00" RfcProvCertif="AAA010101AAA" SelloCFD="SELLO_FICTICIO" NoCertificadoSAT="00001000000000000000" SelloSAT="SELLO_FICTICIO"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

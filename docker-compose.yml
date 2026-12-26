@@ -1,0 +1,43 @@
+# Despliegue de referencia: aplicación + PostgreSQL + volumen de archivos.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: contable
+      POSTGRES_USER: contable
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contable -d contable"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://contable:${POSTGRES_PASSWORD}@db:5432/contable
+      DATA_DIR: /data
+      APP_SECRET: ${APP_SECRET:?defina APP_SECRET en .env}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_TOKEN: ${S3_TOKEN:-}
+      TZ: America/Mexico_City
+    volumes:
+      - files:/data
+    ports:
+      - "${APP_PORT:-8080}:3000"
+    command: sh -c "node scripts/migrate.js && node server.js"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  files:

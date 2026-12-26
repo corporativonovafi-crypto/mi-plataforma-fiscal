@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Esquema FICTICIO de prueba: reproduce el subconjunto que genera la plataforma,
+     con tipos, patrones, longitudes y cardinalidad para probar la revisión.
+     No es el XSD del SAT; el oficial lo carga el usuario en la pantalla. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.sat.gob.mx/esquemas/ContabilidadE/1_3/CatalogoCuentas" elementFormDefault="qualified">
+  <xs:element name="Catalogo">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Ctas" minOccurs="1" maxOccurs="1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Cta" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="CodAgrup" use="optional">
+                    <xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="10"/></xs:restriction></xs:simpleType>
+                  </xs:attribute>
+                  <xs:attribute name="NumCta" use="required">
+                    <xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="20"/><xs:pattern value="[0-9]{4,18}"/></xs:restriction></xs:simpleType>
+                  </xs:attribute>
+                  <xs:attribute name="Desc" use="required">
+                    <xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="200"/></xs:restriction></xs:simpleType>
+                  </xs:attribute>
+                  <xs:attribute name="SubCtaDe" type="xs:string" use="optional"/>
+                  <xs:attribute name="Nivel" type="xs:int" use="optional"/>
+                  <xs:attribute name="Natur" type="xs:string" use="optional"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="Version" type="xs:decimal" use="required"/>
+      <xs:attribute name="RFC" type="xs:string" use="required">
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[A-ZÑ&amp;]{3,4}[0-9]{6}[A-Z0-9]{3}"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="Mes" type="xs:string" use="required">
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="0[1-9]|1[0-2]"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="Anio" type="xs:int" use="required"/>
+      <xs:attribute name="TotalCtas" type="xs:int" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

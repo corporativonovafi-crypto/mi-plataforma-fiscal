@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd" Version="4.0" Serie="P" Folio="4004" Fecha="2026-11-25T09:00:00" FormaPago="03" MetodoPago="PUE" Moneda="XXX" SubTotal="0" Total="0" TipoDeComprobante="P" Exportacion="01" LugarExpedicion="01000" NoCertificado="00001000000000000000" Sello="SELLO_FICTICIO">
+  <cfdi:Emisor Rfc="DEMO010101AB1" Nombre="EMPRESA DEMO FICTICIA, S.A. DE C.V." RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="CLIE010101CC3" Nombre="CLIENTE DEMO TRES SA DE CV" DomicilioFiscalReceptor="01000" RegimenFiscalReceptor="601" UsoCFDI="CP01"/>
+  <cfdi:Complemento>
+    <pago20:Pagos xmlns:pago20="http://www.sat.gob.mx/Pagos20" Version="2.0">
+      <pago20:Totales MontoTotalPagos="23200.00"/>
+      <pago20:Pago FechaPago="2026-11-25T09:00:00" FormaDePagoP="03" MonedaP="MXN" Monto="23200.00">
+        <pago20:DoctoRelacionado IdDocumento="00000000-0000-4000-8000-000000000003" MonedaDR="MXN" NumParcialidad="1" ImpSaldoAnt="23200.00" ImpPagado="23200.00" ImpSaldoInsoluto="0.00" ObjetoImpDR="02"/>
+      </pago20:Pago>
+    </pago20:Pagos>
+  </cfdi:Complemento>  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="00000000-0000-4000-8000-000000000004" FechaTimbrado="2026-11-25T12:00:00" RfcProvCertif="AAA010101AAA" SelloCFD="SELLO_FICTICIO" NoCertificadoSAT="00001000000000000000" SelloSAT="SELLO_FICTICIO"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

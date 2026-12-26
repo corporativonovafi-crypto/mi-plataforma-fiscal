@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:nomina12="http://www.sat.gob.mx/nomina12" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd" Version="4.0" Serie="N" Folio="5005" Fecha="2026-11-15T10:00:00" FormaPago="99" MetodoPago="PUE" Moneda="MXN" SubTotal="8000.00" Total="7000.00" TipoDeComprobante="N" Exportacion="01" LugarExpedicion="01000" NoCertificado="00001000000000000000" Sello="SELLO_FICTICIO">
+  <cfdi:Emisor Rfc="DEMO010101AB1" Nombre="EMPRESA DEMO FICTICIA, S.A. DE C.V." RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="XAXX010101000" Nombre="EMPLEADO DEMO" DomicilioFiscalReceptor="01000" RegimenFiscalReceptor="605" UsoCFDI="CN01"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="84111505" Cantidad="1" ClaveUnidad="ACT" Descripcion="PAGO DE NOMINA" ValorUnitario="8000.00" Importe="8000.00" Descuento="1000.00" ObjetoImp="01"/>
+  </cfdi:Conceptos>
+  <cfdi:Complemento>
+    <nomina12:Nomina Version="1.2" TipoNomina="O" FechaPago="2026-11-15" FechaInicialPago="2026-11-01" FechaFinalPago="2026-11-15" NumDiasPagados="15" TotalPercepciones="8000.00" TotalDeducciones="1000.00" TotalOtrosPagos="0.00">
+      <nomina12:Emisor RegistroPatronal="A0000000000"/>
+      <nomina12:Receptor Curp="DEMO010101HDFXXX01" NumSeguridadSocial="00000000000" FechaInicioRelLaboral="2020-01-01" TipoContrato="01" TipoRegimen="02" NumEmpleado="001" Departamento="ADMINISTRACION" Puesto="AUXILIAR" PeriodicidadPago="04" SalarioDiarioIntegrado="500.00"/>
+      <nomina12:Percepciones TotalGravado="8000.00" TotalExento="0.00" TotalSueldos="8000.00">
+        <nomina12:Percepcion TipoPercepcion="001" Clave="P001" Concepto="SUELDO" ImporteGravado="8000.00" ImporteExento="0.00"/>
+      </nomina12:Percepciones>
+      <nomina12:Deducciones TotalOtrasDeducciones="0.00" TotalImpuestosRetenidos="1000.00">
+        <nomina12:Deduccion TipoDeduccion="002" Clave="D002" Concepto="ISR" Importe="800.00"/>
+        <nomina12:Deduccion TipoDeduccion="001" Clave="D001" Concepto="IMSS" Importe="200.00"/>
+      </nomina12:Deducciones>
+    </nomina12:Nomina>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="00000000-0000-4000-8000-000000000005" FechaTimbrado="2026-11-15T10:05:00" RfcProvCertif="AAA010101AAA" SelloCFD="SELLO_FICTICIO" NoCertificadoSAT="00001000000000000000" SelloSAT="SELLO_FICTICIO"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>
